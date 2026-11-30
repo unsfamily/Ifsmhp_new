@@ -56,7 +56,7 @@ const memberBenefits = [
   {
     icon: ShieldCheck,
     title: 'Official Support',
-    desc: 'Institutional backing and credibility that lends authority to your projects.',
+    desc: 'Institutional backing and credibility that lend authority to your projects.',
   },
   {
     icon: DollarSign,
@@ -387,7 +387,7 @@ export default function HomePage() {
                   </div> */}
                   <div className="relative max-w-2xl pr-10 sm:pr-0">
                     <h1 className="font-display text-[34px] font-semibold leading-[1.08] text-white drop-shadow-[0_3px_22px_rgba(1,14,36,0.9)] sm:text-5xl lg:text-[54px]">
-                      International Forum for Scientists and Mental Health Professionals
+                      International Forum of Scientists and Mental Health Professionals
                     </h1>
                   </div>
                   <BannerGlobe chips={slide.chips} active={active} />
@@ -492,7 +492,7 @@ export default function HomePage() {
           </h2>
           <p className="mt-5 text-lg text-ink-muted">
             Our public resources help you make informed decisions with insights
-            grounded in scientific rigor.
+            grounded in scientific rigour.
           </p>
         </div>
         <div className="mt-14 grid gap-6 sm:grid-cols-3">
@@ -530,8 +530,8 @@ export default function HomePage() {
             </h3>
             <p className="mt-4 leading-relaxed text-ink-muted">
               By the end of 2027, we aim to build a community of{' '}
-              <strong className="text-forum-700">1,000 Scientists and Mental Health
-              Professionals</strong> who regularly contribute scientific views and
+              <strong className="text-forum-700">1,000 scientists and mental health
+              professionals</strong> who regularly contribute scientific views and
               opinions through research papers, symposia, and collaborative initiatives
               on products and services at the international level.
             </p>
@@ -589,7 +589,7 @@ export default function HomePage() {
         </div>
       </Section>
 
-      <GallerySection sectionId="gallery-section" />
+      <GallerySection sectionId="gallery-section" preferCeremonyPhotos />
     </>
   );
 }

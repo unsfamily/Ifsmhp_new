@@ -181,5 +181,47 @@ export function nominationTypeLabel(nominationType: string): string {
   }
 }
 
+/** Named awards in each row of the final allocation chart. The chart count is one seat per award at each recognition level. */
+const AWARD_ALLOCATION = [
+  { codes: ['SWAMINATHAN', 'SALIM_ALI', 'NK_BOSE', 'PC_RAY', 'DN_WADIA', 'VISVESVARAYA', 'GADGIL', 'RAJ_REDDY', 'CNR_RAO', 'RAMANUJAN', 'BRAHMACHARI', 'KHORANA', 'CV_RAMAN', 'BIRBAL_SAHNI'], senior: 14, midCareer: 14, young: 14 },
+  { codes: ['AMARTYA_SEN', 'MANMOHAN_SINGH'], senior: 2, midCareer: 2, young: 2 },
+  { codes: ['TAGORE', 'BHARATI'], senior: 2, midCareer: 2, young: 2 },
+  { codes: ['DOSHI'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['GIRINDRASHEKHAR'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['MN_SRINIVAS'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['AMBEDKAR'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['VIDYARTHI'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['RADHAKRISHNAN'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['KRISHNA_IYER'], senior: 1, midCareer: 1, young: 1 },
+] as const;
+
+export const AWARD_SEAT_FULL = 'This award has already been nominated.';
+
+export function awardSeatLimit(awardCode: string, division: string | null): number {
+  if ((medalCodes as readonly string[]).includes(awardCode)) return division === null ? 1 : 0;
+  const group = AWARD_ALLOCATION.find((row) => (row.codes as readonly string[]).includes(awardCode));
+  if (!group || division === null || !isAwardDivision(division)) return 0;
+  switch (division) {
+    case 'DISTINGUISHED_FELLOWS':
+      return Math.floor(group.senior / group.codes.length);
+    case 'EXCELLENCE':
+      return Math.floor(group.midCareer / group.codes.length);
+    case 'RISING_ACHIEVERS':
+      return Math.floor(group.young / group.codes.length);
+    default: {
+      const unknown: never = division;
+      return unknown;
+    }
+  }
+}
+
+export function awardSeatCatalogue(): Array<{ awardCode: string; division: string | null; limit: number }> {
+  const disciplinary = AWARD_ALLOCATION.flatMap((group) => group.codes.flatMap((awardCode) => (
+    AWARD_DIVISIONS.map((division) => ({ awardCode, division, limit: awardSeatLimit(awardCode, division) }))
+  )));
+  const medals = medalCodes.map((awardCode) => ({ awardCode, division: null, limit: awardSeatLimit(awardCode, null) }));
+  return [...disciplinary, ...medals];
+}
+
 export const AWARD_NOMINATION_RATE_LIMIT = 5;
 export const AWARD_NOMINATION_RATE_WINDOW_MS = 60 * 60 * 1000;

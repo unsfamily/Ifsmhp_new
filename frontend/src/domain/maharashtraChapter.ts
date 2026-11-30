@@ -78,7 +78,7 @@ export const maharashtraDistrictLayer: OrgTreeRole = {
 export const maharashtraInstitutionalLayer: OrgTreeRole = {
   id: 'institutional',
   title: 'Institutional Coordinators / Members / Volunteers',
-  detail: 'Universities · Colleges · Hospitals · Research Institutions',
+  detail: 'Universities, Colleges, Hospitals and Research Institutions',
   tier: 'institutional',
 };
 

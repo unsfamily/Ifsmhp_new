@@ -56,10 +56,10 @@ const divisionIcons: Record<string, LucideIcon> = {
 
 function LevelLabel({ title, detail }: { title: string; detail: string }) {
   return (
-    <div className="flex items-center justify-center rounded-full bg-[#0c2348] px-4 py-3 text-center shadow-md ring-1 ring-[#e6c36a]/50 lg:min-h-[88px]">
-      <p className="text-[12px] font-semibold uppercase leading-snug tracking-[0.08em] text-[#f6e3ad]">
+    <div className="flex h-[5.75rem] w-[8.75rem] shrink-0 items-center justify-center rounded-full bg-[#0c2348] px-3 text-center shadow-sm ring-1 ring-[#e6c36a]/60">
+      <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.04em] text-[#f6e3ad]">
         {title}
-        <span className="mt-1 block text-[11px] font-medium normal-case tracking-normal text-[#f6e3ad]/80">{detail}</span>
+        <span className="mt-1 block text-[11px] font-medium normal-case tracking-normal text-[#f6e3ad]/85">{detail}</span>
       </p>
     </div>
   );
@@ -100,7 +100,7 @@ function LeafCard({
     <div className={`flex h-full min-h-[104px] w-full flex-col items-center justify-center rounded-2xl border px-2.5 py-3 text-center shadow-[0_8px_16px_rgba(28,45,74,0.08)] ${toneClass}`}>
       {Icon && <Icon className="mb-1.5 h-5 w-5 shrink-0 opacity-80" aria-hidden="true" />}
       <p className="text-[12px] font-semibold leading-snug sm:text-[13px]">{role.title}</p>
-      {role.seats && role.seats > 1 && <p className="mt-1 text-[11px] font-medium opacity-75">{role.seats} seats</p>}
+      {role.seats && role.seats > 1 && <p className="mt-1 text-[11px] font-medium opacity-75">({role.seats})</p>}
     </div>
   );
 }
@@ -117,57 +117,157 @@ function WideBar({ role, icon: Icon }: { role: OrgTreeRole; icon: LucideIcon }) 
   );
 }
 
-const line = 'pointer-events-none rounded-full from-[#3d8c3a] via-[#8b5a2b] to-[#c6a15b]';
+const connector = 'bg-[#8a6230]';
 
-function Stem() {
-  return <span aria-hidden="true" className="h-4 w-1.5 shrink-0 rounded-full bg-gradient-to-b from-[#8b5a2b] to-[#c6a15b]" />;
+function railEndClass(columns: 5 | 6): string {
+  switch (columns) {
+    case 5:
+      return 'lg:right-[calc((100%-3rem)/10)]';
+    case 6:
+      return 'lg:right-[calc((100%-3.75rem)/12)]';
+    default: {
+      const unreachable: never = columns;
+      return unreachable;
+    }
+  }
 }
 
-function TreeNode({ children, className = 'w-[9rem]' }: { children: ReactNode; className?: string }) {
+function RoleGrid({
+  roles,
+  icons,
+  tone,
+  columns,
+  desktopColumns,
+}: {
+  roles: OrgTreeRole[];
+  icons: Record<string, LucideIcon>;
+  tone: 'cream' | 'sky';
+  columns: string;
+  desktopColumns: 5 | 6;
+}) {
   return (
-    <li
-      className={`relative flex shrink-0 flex-col items-center px-1 before:pointer-events-none before:absolute before:right-1/2 before:top-0 before:h-1.5 before:w-1/2 before:bg-[#8b5a2b] after:pointer-events-none after:absolute after:left-1/2 after:top-0 after:h-1.5 after:w-1/2 after:bg-[#8b5a2b] first:before:hidden last:after:hidden ${className}`}
-    >
-      <Stem />
+    <div className="relative min-w-0">
+      <span aria-hidden="true" className={`absolute left-0 right-0 top-0 h-px lg:-left-[17px] ${railEndClass(desktopColumns)} ${connector}`} />
+      <ul className={`grid items-stretch gap-x-3 pt-3 ${columns}`}>
+        {roles.map((role) => (
+          <li key={role.id} className="relative min-w-0">
+            <span aria-hidden="true" className={`absolute left-1/2 top-0 h-[13px] w-px -translate-x-1/2 -translate-y-full ${connector}`} />
+            <LeafCard role={role} icon={icons[role.id]} tone={tone} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function rowsOf(roles: OrgTreeRole[], size: number): OrgTreeRole[][] {
+  const rows: OrgTreeRole[][] = [];
+  for (let index = 0; index < roles.length; index += size) rows.push(roles.slice(index, index + size));
+  return rows;
+}
+
+function compactRail(seats: 1 | 2): string {
+  switch (seats) {
+    case 1:
+      return 'right-1/2';
+    case 2:
+      return 'right-[calc((100%-0.75rem)/4)]';
+    default: {
+      const unreachable: never = seats;
+      return unreachable;
+    }
+  }
+}
+
+function CompactRows({
+  roles,
+  icons,
+  tone,
+  perRow,
+}: {
+  roles: OrgTreeRole[];
+  icons: Record<string, LucideIcon>;
+  tone: 'cream' | 'sky';
+  perRow: 1 | 2;
+}) {
+  return (
+    <div className="space-y-3">
+      {rowsOf(roles, perRow).map((row) => {
+        const seats: 1 | 2 = row.length === 1 ? 1 : 2;
+        return (
+          <div key={row[0]?.id} className="relative">
+            <span aria-hidden="true" className={`absolute -left-4 top-0 h-px ${compactRail(seats)} ${connector}`} />
+            <ul className={`grid gap-x-3 pt-3 ${seats === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {row.map((role) => (
+                <li key={role.id} className="relative min-w-0">
+                  <span aria-hidden="true" className={`absolute left-1/2 top-0 h-[13px] w-px -translate-x-1/2 -translate-y-full ${connector}`} />
+                  <LeafCard role={role} icon={icons[role.id]} tone={tone} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CompactLevel({ title, detail, children }: { title: string; detail: string; children: ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <div className="relative w-fit">
+        <span aria-hidden="true" className={`absolute -left-4 top-1/2 h-px w-[17px] -translate-y-1/2 ${connector}`} />
+        <LevelLabel title={title} detail={detail} />
+      </div>
       {children}
-    </li>
+    </div>
   );
 }
 
-function CardRow({ children }: { children: ReactNode }) {
+function CompactWide({ role, icon }: { role: OrgTreeRole; icon: LucideIcon }) {
   return (
     <div className="relative">
-      <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-0 hidden h-1.5 w-1/2 bg-[#8b5a2b] lg:block" />
-      <div className="overflow-x-auto">
-        <ul className="relative z-10 mx-auto flex w-max justify-center">{children}</ul>
-      </div>
+      <span aria-hidden="true" className={`absolute -left-4 top-1/2 h-px w-[17px] -translate-y-1/2 ${connector}`} />
+      <WideBar role={role} icon={icon} />
     </div>
   );
 }
 
-function SingleBranch({ children }: { children: ReactNode }) {
+function WideBranch({ role, icon }: { role: OrgTreeRole; icon: LucideIcon }) {
   return (
-    <div className="relative">
-      <span aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-0 hidden h-1.5 w-1/2 bg-[#8b5a2b] lg:block" />
-      <div className="relative z-10 mx-auto flex w-full max-w-3xl flex-col items-center">
-        <Stem />
-        {children}
-      </div>
+    <div className="relative w-full">
+      <span aria-hidden="true" className={`absolute right-full top-1/2 hidden h-px w-[17px] -translate-y-1/2 ${connector} lg:block`} />
+      <WideBar role={role} icon={icon} />
     </div>
   );
 }
 
-function LevelLabelCell({ title, detail }: { title: string; detail: string }) {
+function LevelBand({
+  title,
+  detail,
+  children,
+  labelClassName = '',
+  contentClassName = '',
+}: {
+  title: string;
+  detail: string;
+  children: ReactNode;
+  labelClassName?: string;
+  contentClassName?: string;
+}) {
   return (
-    <div className="relative z-10 flex items-center lg:pr-3">
-      <LevelLabel title={title} detail={detail} />
-      <span aria-hidden="true" className={`${line} absolute right-3 top-1/2 z-0 hidden h-1.5 w-3 -mt-[3px] translate-x-full bg-gradient-to-r lg:block`} />
-    </div>
+    <>
+      <div className={`relative z-10 flex items-center lg:justify-end lg:pr-4 ${labelClassName}`}>
+        <LevelLabel title={title} detail={detail} />
+      </div>
+      <div className={`relative min-w-0 ${contentClassName}`}>
+        <div className="w-full">{children}</div>
+      </div>
+    </>
   );
 }
 
 const leadershipTones = ['navy', 'admiral', 'gold'] as const;
-const executiveRows = [maharashtraExecutives.slice(0, 5), maharashtraExecutives.slice(5)];
 
 export default function MaharashtraOrgTree() {
   const [cro, advisor, secretary] = maharashtraLeadership;
@@ -192,66 +292,63 @@ export default function MaharashtraOrgTree() {
           </header>
 
           <div className="relative px-4 py-8 sm:px-6 lg:px-8">
-            <ol className="relative z-10 mx-auto flex max-w-xl flex-col items-center gap-3 before:absolute before:bottom-8 before:left-1/2 before:top-8 before:w-1.5 before:-translate-x-1/2 before:rounded-full before:bg-gradient-to-b before:from-[#3d8c3a] before:via-[#8b5a2b] before:to-[#c6a15b]">
+            <ol className="relative z-10 mx-auto flex max-w-xl flex-col items-center gap-4 before:absolute before:bottom-6 before:left-1/2 before:top-6 before:w-px before:-translate-x-1/2 before:bg-[#8a6230]">
               {cro && <LeadershipPill role={cro} tone={leadershipTones[0]} />}
               {advisor && <LeadershipPill role={advisor} tone={leadershipTones[1]} />}
               {secretary && <LeadershipPill role={secretary} tone={leadershipTones[2]} />}
             </ol>
 
-            <div aria-hidden="true" className="relative hidden h-8 lg:block">
-              <span className={`${line} absolute left-1/2 top-0 h-10 w-1.5 -translate-x-1/2 bg-gradient-to-b`} />
+            <div aria-hidden="true" className={`mx-auto h-6 w-px ${connector}`} />
+
+            <div className="relative lg:hidden">
+              <span aria-hidden="true" className={`absolute left-0 right-1/2 top-0 h-px ${connector}`} />
+              <div className="space-y-5 border-l border-[#8a6230] pl-4">
+                <CompactLevel title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`}>
+                  <div className="sm:hidden">
+                    <CompactRows roles={maharashtraExecutives} icons={executiveIcons} tone="cream" perRow={1} />
+                  </div>
+                  <div className="hidden sm:block">
+                    <CompactRows roles={maharashtraExecutives} icons={executiveIcons} tone="cream" perRow={2} />
+                  </div>
+                </CompactLevel>
+                <CompactLevel title="Divisional Level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators}`}>
+                  <div className="sm:hidden">
+                    <CompactRows roles={maharashtraDivisions} icons={divisionIcons} tone="sky" perRow={1} />
+                  </div>
+                  <div className="hidden sm:block">
+                    <CompactRows roles={maharashtraDivisions} icons={divisionIcons} tone="sky" perRow={2} />
+                  </div>
+                </CompactLevel>
+                <CompactLevel title="District Level" detail={`${maharashtraAppointmentTotals.districtCoordinators}`}>
+                  <CompactWide role={maharashtraDistrictLayer} icon={MapPin} />
+                </CompactLevel>
+                <CompactLevel title="Institutional Level" detail="Members and volunteers">
+                  <CompactWide role={maharashtraInstitutionalLayer} icon={Building2} />
+                </CompactLevel>
+              </div>
             </div>
-            <div aria-hidden="true" className={`${line} mx-auto h-8 w-1.5 bg-gradient-to-b lg:hidden`} />
 
-            <div className="relative grid items-start gap-y-5 lg:grid-cols-[180px_minmax(0,1fr)] lg:items-center lg:gap-y-6">
-              <span aria-hidden="true" className={`${line} absolute -top-1 bottom-2 left-[180px] z-0 hidden w-1.5 -translate-x-1/2 bg-gradient-to-b lg:block`} />
+            <div className="relative hidden items-start gap-y-8 lg:grid lg:grid-cols-[11.75rem_minmax(0,1fr)] lg:items-center lg:gap-x-8 lg:gap-y-6">
+              <span aria-hidden="true" className={`absolute bottom-[4.625rem] left-[12.75rem] top-0 z-0 hidden w-px ${connector} lg:block`} />
 
-              <LevelLabelCell title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`} />
-              <div className="min-w-0">
-                <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
+              <LevelBand title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`} labelClassName="lg:self-end lg:pb-6">
                 <div className="space-y-4">
-                  {executiveRows.map((row, index) => (
-                    <div key={row[0]?.id}>
-                      {index > 0 && <div aria-hidden="true" className={`${line} mx-auto mb-1 h-4 w-1.5 bg-gradient-to-b lg:hidden`} />}
-                      <CardRow>
-                        {row.map((role) => (
-                          <TreeNode key={role.id}>
-                            <LeafCard role={role} icon={executiveIcons[role.id]} tone="cream" />
-                          </TreeNode>
-                        ))}
-                      </CardRow>
-                    </div>
-                  ))}
+                  <RoleGrid roles={maharashtraExecutives.slice(0, 5)} icons={executiveIcons} tone="cream" columns="lg:grid-cols-5" desktopColumns={5} />
+                  <RoleGrid roles={maharashtraExecutives.slice(5)} icons={executiveIcons} tone="cream" columns="lg:grid-cols-5" desktopColumns={5} />
                 </div>
-              </div>
+              </LevelBand>
 
-              <LevelLabelCell title="Divisional level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators} coordinators`} />
-              <div className="min-w-0">
-                <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
-                <CardRow>
-                  {maharashtraDivisions.map((role) => (
-                    <TreeNode key={role.id} className="w-[8.25rem]">
-                      <LeafCard role={role} icon={divisionIcons[role.id]} tone="sky" />
-                    </TreeNode>
-                  ))}
-                </CardRow>
-              </div>
+              <LevelBand title="Divisional Level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators}`} contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
+                <RoleGrid roles={maharashtraDivisions} icons={divisionIcons} tone="sky" columns="lg:grid-cols-6" desktopColumns={6} />
+              </LevelBand>
 
-              <LevelLabelCell title="District level" detail={`${maharashtraAppointmentTotals.districtCoordinators} districts`} />
-              <div className="min-w-0">
-                <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
-                <SingleBranch>
-                  <WideBar role={maharashtraDistrictLayer} icon={MapPin} />
-                </SingleBranch>
-              </div>
+              <LevelBand title="District Level" detail={`${maharashtraAppointmentTotals.districtCoordinators}`} contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
+                <WideBranch role={maharashtraDistrictLayer} icon={MapPin} />
+              </LevelBand>
 
-              <LevelLabelCell title="Institutional level" detail="Members and volunteers" />
-              <div className="min-w-0">
-                <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
-                <SingleBranch>
-                  <WideBar role={maharashtraInstitutionalLayer} icon={Building2} />
-                </SingleBranch>
-              </div>
+              <LevelBand title="Institutional Level" detail="Members and volunteers" contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
+                <WideBranch role={maharashtraInstitutionalLayer} icon={Building2} />
+              </LevelBand>
             </div>
           </div>
 

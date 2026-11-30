@@ -252,7 +252,7 @@ describe('award nomination', () => {
   it('keeps nominations with the same update time in id order', async () => {
     const firstEmail = `${prefix}-order-first@example.test`;
     const secondEmail = `${prefix}-order-second@example.test`;
-    expect((await request(app).post(path).send(await valid({ nomineeEmail: firstEmail, awardCode: 'SALIM_ALI' }))).status).toBe(200);
+    expect((await request(app).post(path).send(await valid({ nomineeEmail: firstEmail, awardCode: 'GADGIL' }))).status).toBe(200);
     expect((await request(app).post(path).send(await valid({ nomineeEmail: secondEmail, awardCode: 'NK_BOSE' }))).status).toBe(200);
     const rows = await prisma.awardNomination.findMany({
       where: { nomineeEmailNormalized: { in: [firstEmail, secondEmail] } },
@@ -323,6 +323,29 @@ describe('award nomination', () => {
     expect(removed.body.data.reference).toBe(saved.reference);
     expect((await request(app).get(`${adminPath}/${saved.id}`).set('Authorization', `Bearer ${adminToken}`)).status).toBe(404);
     expect((await request(app).delete(`${adminPath}/${saved.id}`).set('Authorization', `Bearer ${memberToken}`)).status).toBe(403);
+  });
+
+  it('closes an award division after the allocated nomination and leaves the other divisions open', async () => {
+    const senior = await request(app).post(path).send(await valid({ nomineeEmail: `${prefix}-seat@example.test`, awardCode: 'RAMANUJAN', division: 'DISTINGUISHED_FELLOWS' }));
+    expect(senior.status, JSON.stringify(senior.body)).toBe(200);
+    const taken = await request(app).post(path).send(await valid({ nomineeEmail: `${prefix}-seat-2@example.test`, awardCode: 'RAMANUJAN', division: 'DISTINGUISHED_FELLOWS' }));
+    expect(taken.status, JSON.stringify(taken.body)).toBe(422);
+    expect(taken.body.message).toBe('This award has already been nominated.');
+    expect(taken.body.errors).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'awardCode' })]));
+    expect(JSON.stringify(taken.body)).not.toContain(`${prefix}-seat@example.test`);
+    const young = await request(app).post(path).send(await valid({ nomineeEmail: `${prefix}-seat-3@example.test`, awardCode: 'RAMANUJAN', division: 'RISING_ACHIEVERS' }));
+    expect(young.status, JSON.stringify(young.body)).toBe(200);
+    const availability = await request(app).get('/api/v1/public/awards/second-international/nomination-availability');
+    expect(availability.status).toBe(200);
+    expect(availability.headers['cache-control']).toBe('no-store');
+    expect(JSON.stringify(availability.body)).not.toContain(prefix);
+    const seats = availability.body.data.seats as Array<{ awardCode: string; division: string | null; used: number; limit: number; closed: boolean }>;
+    expect(seats).toHaveLength(78);
+    expect(seats.every((seat) => seat.limit === 1)).toBe(true);
+    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(75);
+    expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'DISTINGUISHED_FELLOWS')).toMatchObject({ closed: true, used: 1, limit: 1 });
+    expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'EXCELLENCE')).toMatchObject({ closed: false, used: 0 });
+    expect((await request(app).get('/api/v1/public/awards/other-ceremony/nomination-availability')).status).toBe(404);
   });
 
   it('returns a safe error and keeps the email out of logs when saving fails', async () => {

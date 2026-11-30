@@ -12,7 +12,7 @@ import {
 import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { writeAudit } from '../services/audit.service';
-import { deleteAwardNomination, exportAwardNominations, getAwardNomination, listAwardNominations, submitAwardNomination } from '../services/award-nomination.service';
+import { awardNominationAvailability, deleteAwardNomination, exportAwardNominations, getAwardNomination, listAwardNominations, submitAwardNomination } from '../services/award-nomination.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
 
@@ -28,6 +28,15 @@ export const awardNominationLimiter = rateLimit({
 });
 
 const publicRouter = Router();
+
+publicRouter.get(
+  '/:slug/nomination-availability',
+  validate({ params: z.object({ slug: z.string().trim().min(1).max(80) }).strict() }),
+  asyncHandler(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    sendSuccess(res, await awardNominationAvailability(req.params.slug ?? ''), 'Award nomination availability');
+  }),
+);
 
 publicRouter.post(
   '/:slug/nominations',
