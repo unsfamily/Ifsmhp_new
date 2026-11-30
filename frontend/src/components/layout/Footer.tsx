@@ -162,7 +162,7 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-forum-700/80 pt-6 sm:flex-row sm:items-center">
           <p className="text-xs text-forum-200/60">
-            © {new Date().getFullYear()} International Forum for Scientists and Mental Health Professionals. All Rights Reserved.
+            © {new Date().getFullYear()} International Forum of Scientists and Mental Health Professionals. All rights reserved.
           </p>
           <p className="text-xs text-brass-500/80 font-medium">
             Built for collaborative scientific excellence.

@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type AwardNomination } from '@prisma/client';
 import { prisma } from '../config/database';
 import {
+  AWARD_SEAT_FULL,
   awardDivisionLabel,
   awardLabel,
+  awardSeatCatalogue,
+  awardSeatLimit,
   nominationTypeLabel,
   type AwardNominationInput,
 } from '../domain/award-nomination';
@@ -32,6 +35,17 @@ function claimedFileConflict(error: unknown): ApiError | null {
     return ApiError.unprocessable('That photograph is already attached to a nomination.', [{ field: 'photo', message: 'Upload a different photograph.' }]);
   }
   return null;
+}
+
+async function assertSeatAvailable(tx: Prisma.TransactionClient, slug: CeremonySlug, input: AwardNominationInput, ignoreId?: string) {
+  const division = input.division ?? null;
+  const limit = awardSeatLimit(input.awardCode, division);
+  const used = await tx.awardNomination.count({
+    where: { ceremonySlug: slug, awardCode: input.awardCode, division, ...(ignoreId ? { id: { not: ignoreId } } : {}) },
+  });
+  if (used >= limit) {
+    throw ApiError.unprocessable(AWARD_SEAT_FULL, [{ field: 'awardCode', message: 'This award has already been nominated. Choose another award.' }]);
+  }
 }
 
 function nominationFailure(error: unknown): ApiError {
@@ -117,6 +131,7 @@ async function saveNomination(slug: CeremonySlug, emailNormalized: string, input
     const existing = await tx.awardNomination.findUnique({
       where: { ceremonySlug_nomineeEmailNormalized_awardCode: { ceremonySlug: slug, nomineeEmailNormalized: emailNormalized, awardCode: input.awardCode } },
     });
+    await assertSeatAvailable(tx, slug, input, existing?.id);
     let saved = existing
       ? await tx.awardNomination.update({ where: { id: existing.id }, data: details })
       : await tx.awardNomination.create({
@@ -186,6 +201,19 @@ const nominationListSelect = {
   acknowledgementSentAt: true,
   updatedAt: true,
 } satisfies Prisma.AwardNominationSelect;
+
+export async function awardNominationAvailability(slug: string) {
+  if (!isCeremonySlug(slug)) throw ApiError.notFound('Ceremony not found');
+  const rows = await prisma.awardNomination.findMany({ where: { ceremonySlug: slug }, select: { awardCode: true, division: true } });
+  const used = new Map<string, number>();
+  for (const row of rows) used.set(`${row.awardCode}\u0000${row.division ?? ''}`, (used.get(`${row.awardCode}\u0000${row.division ?? ''}`) ?? 0) + 1);
+  return {
+    seats: awardSeatCatalogue().map((seat) => {
+      const count = used.get(`${seat.awardCode}\u0000${seat.division ?? ''}`) ?? 0;
+      return { awardCode: seat.awardCode, division: seat.division, used: count, limit: seat.limit, closed: count >= seat.limit };
+    }),
+  };
+}
 
 export async function listAwardNominations(query: PaginationQuery & { ceremony: CeremonySlug }) {
   const where = { ceremonySlug: query.ceremony };

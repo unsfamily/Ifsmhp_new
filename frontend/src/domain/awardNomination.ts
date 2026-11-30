@@ -38,6 +38,22 @@ export const MEDAL_OPTIONS = [
   ['KALAM', 'Dr. A. P. J. Abdul Kalam Gold Medal'],
 ] as const;
 
+export type AwardSeat = {
+  awardCode: string;
+  division: string | null;
+  used: number;
+  limit: number;
+  closed: boolean;
+};
+
+/** An award is closed for the chosen division, or for every division when none is chosen yet. */
+export function awardOptionClosed(awardCode: string, division: string, seats: AwardSeat[]) {
+  const own = seats.filter((seat) => seat.awardCode === awardCode);
+  if (!own.length) return false;
+  if (division) return own.some((seat) => seat.division === division && seat.closed);
+  return own.every((seat) => seat.closed);
+}
+
 export const DIVISION_OPTIONS = [
   ['DISTINGUISHED_FELLOWS', 'Senior — Distinguished Fellows Awards (Lifetime Contribution)'],
   ['EXCELLENCE', 'Mid-career — Excellence Awards (Established Contribution)'],
