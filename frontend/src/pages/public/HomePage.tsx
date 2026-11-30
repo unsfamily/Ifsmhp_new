@@ -589,7 +589,7 @@ export default function HomePage() {
         </div>
       </Section>
 
-      <GallerySection sectionId="gallery-section" />
+      <GallerySection sectionId="gallery-section" preferCeremonyPhotos />
     </>
   );
 }

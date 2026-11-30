@@ -100,7 +100,7 @@ function LeafCard({
     <div className={`flex h-full min-h-[104px] w-full flex-col items-center justify-center rounded-2xl border px-2.5 py-3 text-center shadow-[0_8px_16px_rgba(28,45,74,0.08)] ${toneClass}`}>
       {Icon && <Icon className="mb-1.5 h-5 w-5 shrink-0 opacity-80" aria-hidden="true" />}
       <p className="text-[12px] font-semibold leading-snug sm:text-[13px]">{role.title}</p>
-      {role.seats && role.seats > 1 && <p className="mt-1 text-[11px] font-medium opacity-75">{role.seats} seats</p>}
+      {role.seats && role.seats > 1 && <p className="mt-1 text-[11px] font-medium opacity-75">({role.seats})</p>}
     </div>
   );
 }
@@ -167,7 +167,6 @@ function LevelLabelCell({ title, detail }: { title: string; detail: string }) {
 }
 
 const leadershipTones = ['navy', 'admiral', 'gold'] as const;
-const executiveRows = [maharashtraExecutives.slice(0, 5), maharashtraExecutives.slice(5)];
 
 export default function MaharashtraOrgTree() {
   const [cro, advisor, secretary] = maharashtraLeadership;
@@ -209,23 +208,16 @@ export default function MaharashtraOrgTree() {
               <LevelLabelCell title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`} />
               <div className="min-w-0">
                 <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
-                <div className="space-y-4">
-                  {executiveRows.map((row, index) => (
-                    <div key={row[0]?.id}>
-                      {index > 0 && <div aria-hidden="true" className={`${line} mx-auto mb-1 h-4 w-1.5 bg-gradient-to-b lg:hidden`} />}
-                      <CardRow>
-                        {row.map((role) => (
-                          <TreeNode key={role.id}>
-                            <LeafCard role={role} icon={executiveIcons[role.id]} tone="cream" />
-                          </TreeNode>
-                        ))}
-                      </CardRow>
-                    </div>
+                <CardRow>
+                  {maharashtraExecutives.map((role) => (
+                    <TreeNode key={role.id}>
+                      <LeafCard role={role} icon={executiveIcons[role.id]} tone="cream" />
+                    </TreeNode>
                   ))}
-                </div>
+                </CardRow>
               </div>
 
-              <LevelLabelCell title="Divisional level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators} coordinators`} />
+              <LevelLabelCell title="Divisional Level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators}`} />
               <div className="min-w-0">
                 <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
                 <CardRow>
@@ -237,7 +229,7 @@ export default function MaharashtraOrgTree() {
                 </CardRow>
               </div>
 
-              <LevelLabelCell title="District level" detail={`${maharashtraAppointmentTotals.districtCoordinators} districts`} />
+              <LevelLabelCell title="District Level" detail={`${maharashtraAppointmentTotals.districtCoordinators}`} />
               <div className="min-w-0">
                 <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
                 <SingleBranch>
@@ -245,7 +237,7 @@ export default function MaharashtraOrgTree() {
                 </SingleBranch>
               </div>
 
-              <LevelLabelCell title="Institutional level" detail="Members and volunteers" />
+              <LevelLabelCell title="Institutional Level" detail="Members and volunteers" />
               <div className="min-w-0">
                 <div aria-hidden="true" className={`${line} mx-auto mb-1 h-6 w-1.5 bg-gradient-to-b lg:hidden`} />
                 <SingleBranch>
