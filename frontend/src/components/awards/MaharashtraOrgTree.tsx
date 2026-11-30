@@ -119,20 +119,35 @@ function WideBar({ role, icon: Icon }: { role: OrgTreeRole; icon: LucideIcon }) 
 
 const connector = 'bg-[#8a6230]';
 
+function railEndClass(columns: 5 | 6): string {
+  switch (columns) {
+    case 5:
+      return 'lg:right-[calc((100%-3rem)/10)]';
+    case 6:
+      return 'lg:right-[calc((100%-3.75rem)/12)]';
+    default: {
+      const unreachable: never = columns;
+      return unreachable;
+    }
+  }
+}
+
 function RoleGrid({
   roles,
   icons,
   tone,
   columns,
+  desktopColumns,
 }: {
   roles: OrgTreeRole[];
   icons: Record<string, LucideIcon>;
   tone: 'cream' | 'sky';
   columns: string;
+  desktopColumns: 5 | 6;
 }) {
   return (
     <div className="relative min-w-0">
-      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-px lg:-left-4 ${connector}`} />
+      <span aria-hidden="true" className={`absolute left-0 right-0 top-0 h-px lg:-left-4 ${railEndClass(desktopColumns)} ${connector}`} />
       <ul className={`grid items-stretch gap-x-2 gap-y-3 pt-3 sm:gap-x-3 ${columns}`}>
         {roles.map((role) => (
           <li key={role.id} className="relative min-w-0">
@@ -141,6 +156,15 @@ function RoleGrid({
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function WideBranch({ role, icon }: { role: OrgTreeRole; icon: LucideIcon }) {
+  return (
+    <div className="relative w-full">
+      <span aria-hidden="true" className={`absolute right-full top-1/2 hidden h-px w-[17px] -translate-y-1/2 ${connector} lg:block`} />
+      <WideBar role={role} icon={icon} />
     </div>
   );
 }
@@ -205,37 +229,25 @@ export default function MaharashtraOrgTree() {
             <div aria-hidden="true" className={`mx-auto h-6 w-px ${connector}`} />
 
             <div className="relative grid items-start gap-y-8 lg:grid-cols-[11.75rem_minmax(0,1fr)] lg:items-center lg:gap-x-8 lg:gap-y-6">
-              <span aria-hidden="true" className={`absolute bottom-4 left-[12.75rem] top-4 z-0 hidden w-px ${connector} lg:block`} />
+              <span aria-hidden="true" className={`absolute bottom-[4.625rem] left-[12.75rem] top-0 z-0 hidden w-px ${connector} lg:block`} />
 
               <LevelBand title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`} labelClassName="lg:self-end lg:pb-6">
                 <div className="space-y-4">
-                  <RoleGrid roles={maharashtraExecutives.slice(0, 5)} icons={executiveIcons} tone="cream" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
-                  <RoleGrid roles={maharashtraExecutives.slice(5)} icons={executiveIcons} tone="cream" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
+                  <RoleGrid roles={maharashtraExecutives.slice(0, 5)} icons={executiveIcons} tone="cream" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" desktopColumns={5} />
+                  <RoleGrid roles={maharashtraExecutives.slice(5)} icons={executiveIcons} tone="cream" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" desktopColumns={5} />
                 </div>
               </LevelBand>
 
               <LevelBand title="Divisional Level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators}`} contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
-                <RoleGrid roles={maharashtraDivisions} icons={divisionIcons} tone="sky" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" />
+                <RoleGrid roles={maharashtraDivisions} icons={divisionIcons} tone="sky" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" desktopColumns={6} />
               </LevelBand>
 
               <LevelBand title="District Level" detail={`${maharashtraAppointmentTotals.districtCoordinators}`} contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
-                <div className="relative">
-                  <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-px lg:-left-4 ${connector}`} />
-                  <div className="relative mx-auto w-full max-w-3xl pt-3">
-                    <span aria-hidden="true" className={`absolute left-1/2 top-0 h-3 w-px -translate-x-1/2 -translate-y-full ${connector}`} />
-                    <WideBar role={maharashtraDistrictLayer} icon={MapPin} />
-                  </div>
-                </div>
+                <WideBranch role={maharashtraDistrictLayer} icon={MapPin} />
               </LevelBand>
 
               <LevelBand title="Institutional Level" detail="Members and volunteers" contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
-                <div className="relative">
-                  <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-px lg:-left-4 ${connector}`} />
-                  <div className="relative mx-auto w-full max-w-3xl pt-3">
-                    <span aria-hidden="true" className={`absolute left-1/2 top-0 h-3 w-px -translate-x-1/2 -translate-y-full ${connector}`} />
-                    <WideBar role={maharashtraInstitutionalLayer} icon={Building2} />
-                  </div>
-                </div>
+                <WideBranch role={maharashtraInstitutionalLayer} icon={Building2} />
               </LevelBand>
             </div>
           </div>
