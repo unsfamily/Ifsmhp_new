@@ -56,10 +56,10 @@ const divisionIcons: Record<string, LucideIcon> = {
 
 function LevelLabel({ title, detail }: { title: string; detail: string }) {
   return (
-    <div className="flex items-center justify-center rounded-full bg-[#0c2348] px-4 py-3 text-center shadow-md ring-1 ring-[#e6c36a]/50 lg:min-h-[88px]">
-      <p className="text-[12px] font-semibold uppercase leading-snug tracking-[0.08em] text-[#f6e3ad]">
+    <div className="flex h-[5.75rem] w-[8.75rem] shrink-0 items-center justify-center rounded-full bg-[#0c2348] px-3 text-center shadow-sm ring-1 ring-[#e6c36a]/60">
+      <p className="text-[11px] font-semibold uppercase leading-tight tracking-[0.04em] text-[#f6e3ad]">
         {title}
-        <span className="mt-1 block text-[11px] font-medium normal-case tracking-normal text-[#f6e3ad]/80">{detail}</span>
+        <span className="mt-1 block text-[11px] font-medium normal-case tracking-normal text-[#f6e3ad]/85">{detail}</span>
       </p>
     </div>
   );
@@ -149,19 +149,23 @@ function LevelBand({
   title,
   detail,
   children,
+  labelClassName = '',
+  contentClassName = '',
 }: {
   title: string;
   detail: string;
   children: ReactNode;
+  labelClassName?: string;
+  contentClassName?: string;
 }) {
   return (
     <>
-      <div className="relative z-10 flex items-center">
+      <div className={`relative z-10 flex items-center lg:justify-end lg:pr-4 ${labelClassName}`}>
         <LevelLabel title={title} detail={detail} />
       </div>
-      <div className="relative min-w-0">
+      <div className={`relative min-w-0 ${contentClassName}`}>
         <span aria-hidden="true" className={`mx-auto mb-2 block h-4 w-px ${connector} lg:hidden`} />
-        {children}
+        <div className="w-full">{children}</div>
       </div>
     </>
   );
@@ -200,21 +204,21 @@ export default function MaharashtraOrgTree() {
 
             <div aria-hidden="true" className={`mx-auto h-6 w-px ${connector}`} />
 
-            <div className="relative grid items-start gap-y-8 lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:items-center lg:gap-x-4 lg:gap-y-7">
-              <span aria-hidden="true" className={`absolute bottom-2 left-[10.5rem] top-0 z-0 hidden w-px -translate-x-1/2 ${connector} lg:block`} />
+            <div className="relative grid items-start gap-y-8 lg:grid-cols-[11.75rem_minmax(0,1fr)] lg:items-center lg:gap-x-8 lg:gap-y-6">
+              <span aria-hidden="true" className={`absolute bottom-4 left-[12.75rem] top-4 z-0 hidden w-px ${connector} lg:block`} />
 
-              <LevelBand title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`}>
+              <LevelBand title="State Executive Committee" detail={`${maharashtraAppointmentTotals.stateExecutives} positions`} labelClassName="lg:self-end lg:pb-6">
                 <div className="space-y-4">
                   <RoleGrid roles={maharashtraExecutives.slice(0, 5)} icons={executiveIcons} tone="cream" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
                   <RoleGrid roles={maharashtraExecutives.slice(5)} icons={executiveIcons} tone="cream" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
                 </div>
               </LevelBand>
 
-              <LevelBand title="Divisional Level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators}`}>
+              <LevelBand title="Divisional Level" detail={`${maharashtraAppointmentTotals.divisionalCoordinators}`} contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
                 <RoleGrid roles={maharashtraDivisions} icons={divisionIcons} tone="sky" columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" />
               </LevelBand>
 
-              <LevelBand title="District Level" detail={`${maharashtraAppointmentTotals.districtCoordinators}`}>
+              <LevelBand title="District Level" detail={`${maharashtraAppointmentTotals.districtCoordinators}`} contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
                 <div className="relative">
                   <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-px lg:-left-4 ${connector}`} />
                   <div className="relative mx-auto w-full max-w-3xl pt-3">
@@ -224,7 +228,7 @@ export default function MaharashtraOrgTree() {
                 </div>
               </LevelBand>
 
-              <LevelBand title="Institutional Level" detail="Members and volunteers">
+              <LevelBand title="Institutional Level" detail="Members and volunteers" contentClassName="lg:flex lg:min-h-[9.25rem] lg:items-center">
                 <div className="relative">
                   <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-px lg:-left-4 ${connector}`} />
                   <div className="relative mx-auto w-full max-w-3xl pt-3">
