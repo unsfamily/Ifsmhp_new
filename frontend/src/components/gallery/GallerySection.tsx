@@ -1,5 +1,4 @@
 import GalleryMedia from './GalleryMedia';
-import PreviousAwardPhotos from '../awards/PreviousAwardPhotos';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Images,
@@ -18,11 +17,6 @@ import Button from '../common/Button';
 import { compareSubcategories, type GalleryCategory, type GalleryPhoto, type GallerySubcategory } from '../../types/gallery';
 
 const ALL_MEDIA_ID = 'all';
-const CEREMONY_PHOTO_COUNT = 3;
-
-function isHomeAwardEvent(categoryName: string, subcategoryName?: string | null): boolean {
-  return categoryName.trim().toLowerCase() === 'awards' && subcategoryName?.trim().toLowerCase() === 'event 2025';
-}
 
 function CategoryPills({
   categories,
@@ -157,10 +151,10 @@ function PhotoGrid({
 
 function CategoryGroup({ category, sections, onOpen }: {
   category: GalleryCategory;
-  sections: { subcategory: GallerySubcategory | null; photos: GalleryPhoto[]; ceremonyPhotos?: boolean }[];
+  sections: { subcategory: GallerySubcategory | null; photos: GalleryPhoto[] }[];
   onOpen: (photoId: string) => void;
 }) {
-  const count = sections.reduce((sum, section) => sum + (section.ceremonyPhotos ? CEREMONY_PHOTO_COUNT : section.photos.length), 0);
+  const count = sections.reduce((sum, section) => sum + section.photos.length, 0);
   const hasSubcategories = sections.some(section => section.subcategory);
   return (
     <section className="scroll-mt-28" aria-label={category.name}>
@@ -172,21 +166,15 @@ function CategoryGroup({ category, sections, onOpen }: {
         {category.description && <p className="mt-2 text-sm leading-relaxed text-ink-muted max-w-3xl">{category.description}</p>}
       </div>
       <div className="space-y-8">
-        {sections.map(({ subcategory, photos, ceremonyPhotos }) => (
-          <section key={subcategory?.id ?? 'none'} aria-label={ceremonyPhotos ? 'International Laureates Recognition Conclave' : subcategory?.name ?? 'Category photographs'} className={subcategory && !ceremonyPhotos ? 'border-l-2 border-forum-100 pl-4 sm:pl-6' : ''}>
-            {ceremonyPhotos ? (
-              <PreviousAwardPhotos />
-            ) : (
-              <>
-                {(subcategory || hasSubcategories) && <div className="mb-4 flex flex-wrap items-center gap-2">
-                  <h4 className="font-display text-xl font-semibold text-forum-900 break-words">{subcategory?.name ?? 'Category photographs'}</h4>
-                  <span className="text-xs text-ink-muted">{photos.length} {photos.length === 1 ? 'item' : 'items'}</span>
-                </div>}
-                {subcategory && !photos.length ? (
-                  <p className="rounded-xl border border-dashed border-forum-200 bg-forum-50/50 p-4 text-sm text-ink-muted">No published photographs in this subcategory yet.</p>
-                ) : <PhotoGrid photos={photos} layout={category.displayLayout ?? 'QUARTER'} onOpen={index => onOpen(photos[index]!.id)} />}
-              </>
-            )}
+        {sections.map(({ subcategory, photos }) => (
+          <section key={subcategory?.id ?? 'none'} aria-label={subcategory?.name ?? 'Category photographs'} className={subcategory ? 'border-l-2 border-forum-100 pl-4 sm:pl-6' : ''}>
+            {(subcategory || hasSubcategories) && <div className="mb-4 flex flex-wrap items-center gap-2">
+              <h4 className="font-display text-xl font-semibold text-forum-900 break-words">{subcategory?.name ?? 'Category photographs'}</h4>
+              <span className="text-xs text-ink-muted">{photos.length} {photos.length === 1 ? 'item' : 'items'}</span>
+            </div>}
+            {subcategory && !photos.length ? (
+              <p className="rounded-xl border border-dashed border-forum-200 bg-forum-50/50 p-4 text-sm text-ink-muted">No published photographs in this subcategory yet.</p>
+            ) : <PhotoGrid photos={photos} layout={category.displayLayout ?? 'QUARTER'} onOpen={index => onOpen(photos[index]!.id)} />}
           </section>
         ))}
       </div>
@@ -348,11 +336,8 @@ function Lightbox({
 
 export default function GallerySection({
   sectionId = 'gallery-section',
-  preferCeremonyPhotos = false,
 }: {
   sectionId?: string;
-  /** Home page: show the ceremony photographs instead of the Event 2025 album. */
-  preferCeremonyPhotos?: boolean;
 }) {
   const { categories, subcategories, applyFilters, getCategoryPhotos, loading, error, refresh } = useGallery();
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_MEDIA_ID);
@@ -367,28 +352,9 @@ export default function GallerySection({
 
   const sortedCategories = useMemo(() => [...categories].filter(c => c.published).sort((a, b) => a.displayOrder - b.displayOrder), [categories]);
   const selectedChildren = subcategories.filter(s => s.categoryId === selectedCategory).sort(compareSubcategories);
-  const ceremonyAlbum = (categoryId: string, subcategoryId?: string | null) => {
-    if (!preferCeremonyPhotos) return false;
-    const category = categories.find(item => item.id === categoryId);
-    const subcategory = subcategories.find(item => item.id === subcategoryId);
-    return Boolean(category && isHomeAwardEvent(category.name, subcategory?.name));
-  };
-  const getCount = (categoryId: string) => {
-    const items = getCategoryPhotos(categoryId, { onlyPublished: true });
-    const replaced = items.filter(photo => ceremonyAlbum(categoryId, photo.subcategoryId)).length;
-    if (!replaced) return items.length;
-    return items.length - replaced + CEREMONY_PHOTO_COUNT;
-  };
+  const getCount = (categoryId: string) => getCategoryPhotos(categoryId, { onlyPublished: true }).length;
   const filtered = applyFilters({ categoryId: selectedCategory, subcategoryId: selectedSubcategory, onlyPublished: true });
-  const groups = filtered.groupedByCategory.map(group => ({
-    ...group,
-    sections: group.sections.map(section => (
-      preferCeremonyPhotos && isHomeAwardEvent(group.category.name, section.subcategory?.name)
-        ? { ...section, photos: [], ceremonyPhotos: true }
-        : section
-    )),
-  }));
-  const flatPhotosPool = filtered.flatPhotos.filter(photo => !ceremonyAlbum(photo.categoryId, photo.subcategoryId));
+  const flatPhotosPool = filtered.flatPhotos;
   const lightboxIndex = flatPhotosPool.findIndex(photo => photo.id === lightboxPhotoId);
   useEffect(() => { if (!loading && lightboxPhotoId && lightboxIndex < 0) setLightboxPhotoId(null); }, [loading, lightboxPhotoId, lightboxIndex]);
   const selectCategory = (id: string) => { setSelectedCategory(id); setSelectedSubcategory('all'); setLightboxPhotoId(null); };
@@ -440,27 +406,22 @@ export default function GallerySection({
             <div className="flex flex-wrap gap-2">
               {[{ id: 'all', name: 'All subcategories', photoCount: getCount(selectedCategory) },
                 ...(getCategoryPhotos(selectedCategory).some(p => !p.subcategoryId) ? [{ id: 'none', name: 'Category photographs', photoCount: getCategoryPhotos(selectedCategory).filter(p => !p.subcategoryId).length }] : []),
-                ...selectedChildren].map(sub => {
-                  const ceremony = preferCeremonyPhotos && isHomeAwardEvent(categories.find(item => item.id === selectedCategory)?.name ?? '', sub.name);
-                  const label = ceremony ? 'International Laureates Recognition Conclave' : sub.name;
-                  const count = ceremony ? CEREMONY_PHOTO_COUNT : sub.photoCount;
-                  return <button key={sub.id} type="button" aria-label={label} aria-pressed={selectedSubcategory === sub.id} onClick={() => selectSubcategory(sub.id)}
-                    className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedSubcategory === sub.id ? 'border-forum-900 bg-forum-900 text-white' : 'border-paper-border bg-white text-forum-800 hover:bg-forum-50'}`}>
-                    {label} <span className="ml-1 text-xs">({count})</span>
-                  </button>;
-                })}
+                ...selectedChildren].map(sub => <button key={sub.id} type="button" aria-label={sub.name} aria-pressed={selectedSubcategory === sub.id} onClick={() => selectSubcategory(sub.id)}
+                  className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedSubcategory === sub.id ? 'border-forum-900 bg-forum-900 text-white' : 'border-paper-border bg-white text-forum-800 hover:bg-forum-50'}`}>
+                  {sub.name} <span className="ml-1 text-xs">({sub.photoCount})</span>
+                </button>)}
             </div>
           </nav>}
         </div>
 
         {loading || error ? null : (
           <div className="space-y-14 sm:space-y-16">
-            {groups.length === 0 ? (
+            {filtered.groupedByCategory.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-forum-200 bg-forum-50/40 p-10 text-center">
                 <p className="font-display text-lg font-semibold text-forum-900">The gallery is being prepared</p>
                 <p className="mt-1 text-sm text-ink-muted">Photographs from IFSMHP events will be published here shortly.</p>
               </div>
-            ) : groups.map(group => (
+            ) : filtered.groupedByCategory.map(group => (
               <CategoryGroup key={group.category.id} category={group.category} sections={group.sections} onOpen={setLightboxPhotoId} />
             ))}
           </div>
