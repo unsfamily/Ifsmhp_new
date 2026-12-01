@@ -21,10 +21,9 @@ import {
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 import { assertSafePath, uploadRoot } from '../utils/fileStorage';
+import { cdnRedirectTarget, cdnVariantUrl, DEFAULT_THUMB_WIDTH, THUMB_WIDTHS } from './configurable-media-urls';
 
-/** Allowed grid/lightbox preview widths. Keep this short — each width is an S3 object. */
-export const THUMB_WIDTHS = [320, 640, 960] as const;
-const DEFAULT_THUMB_WIDTH = 640;
+export { THUMB_WIDTHS };
 
 const mediaTypes = ['image', 'video'] as const;
 type MediaType = (typeof mediaTypes)[number];
@@ -75,7 +74,7 @@ function isS3Object(file: { cdnUrl: string | null }) {
 
 /** CloudFront variant URL convention: `{cdnUrl}.w{width}.webp`. */
 export function awardMediaVariantUrl(cdnUrl: string, width: number) {
-  return `${cdnUrl}.w${width}.webp`;
+  return cdnVariantUrl(cdnUrl, width);
 }
 
 function dto(item: MediaRecord, admin: boolean) {
@@ -154,20 +153,7 @@ export function resolveCdnRedirect(
   file: { cdnUrl: string | null; mimeType: string },
   widthParam: unknown,
 ): string | null {
-  if (!file.cdnUrl || !isTrustedCdnUrl(file.cdnUrl)) return null;
-  const width = typeof widthParam === 'string' && widthParam.trim()
-    ? Number.parseInt(widthParam, 10)
-    : null;
-  if (
-    width !== null
-    && Number.isFinite(width)
-    && (THUMB_WIDTHS as readonly number[]).includes(width)
-    && file.mimeType.startsWith('image/')
-  ) {
-    const variant = awardMediaVariantUrl(file.cdnUrl, width);
-    return isTrustedCdnUrl(variant) ? variant : null;
-  }
-  return file.cdnUrl;
+  return cdnRedirectTarget(file, widthParam, isTrustedCdnUrl);
 }
 
 async function removeLocalThumbs(storageKey: string) {

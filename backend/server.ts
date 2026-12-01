@@ -6,12 +6,14 @@ import { logger } from './utils/logger';
 import { verifyTransport } from './services/mail.service';
 import { startEventWorker } from './services/event-jobs.service';
 import { startAnnouncementWorker } from './services/announcement-jobs.service';
+import { startConfigurableMediaBackfill } from './services/configurable-media-cdn.service';
 
 const app = createApp();
 const stopMembershipWorker = startMembershipWorker();
 const stopAdminNotificationWorker = startAdminNotificationWorker();
 const stopEventWorker = startEventWorker();
 const stopAnnouncementWorker = startAnnouncementWorker();
+const stopConfigurableMediaBackfill = startConfigurableMediaBackfill();
 
 const server = app.listen(env.PORT, () => {
   logger.info(`IFSMHP API listening on port ${env.PORT}`, {
@@ -31,6 +33,7 @@ function shutdown(signal: string): void {
     await stopAdminNotificationWorker();
     await stopEventWorker();
     await stopAnnouncementWorker();
+    await stopConfigurableMediaBackfill();
     logger.info('HTTP server closed');
     process.exit(0);
   });

@@ -2,14 +2,14 @@ import { writeAudit, changesBetween } from './audit.service';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import crypto from 'node:crypto';
-import { promises as fs } from 'node:fs';
 import { prisma } from '../config/database';
 import type { AuthenticatedUser } from '../middleware/auth';
 import { ApiError } from '../utils/ApiError';
 import { buildPaginatedResult, paginationQuerySchema, toSkipTake } from '../utils/pagination';
-import { assertSafePath } from '../utils/fileStorage';
 import { logger } from '../utils/logger';
 import { galleryPolicy, inspectMedia } from './gallery-upload.service';
+import { describeConfigurableMedia, removeConfigurableMedia, storeConfigurableMedia } from './configurable-media-cdn.service';
+import { isTrustedCdnUrl } from './s3-storage.service';
 
 type DB = Prisma.TransactionClient;
 const text = (max: number) => z.string().trim().max(max);
@@ -29,9 +29,21 @@ function categoryDto(c: Prisma.GalleryAlbumGetPayload<{ include: { _count: { sel
   return { id: c.id, name: c.label, description: c.description, displayOrder: c.displayOrder, published: c.visibility === 'PUBLIC', createdAt: c.createdAt, updatedAt: c.updatedAt, photoCount: c._count.items };
 }
 function photoDto(p: Prisma.GalleryItemGetPayload<{ include: { file: true } }>, admin: boolean) {
+  const present = Boolean(p.file && !p.file.deletedAt);
+  const prefix = `/${admin ? 'admin' : 'public'}/gallery/photos/${p.id}`;
+  const delivery = present
+    ? describeConfigurableMedia({
+      cdnUrl: p.file!.cdnUrl,
+      trusted: Boolean(p.file!.cdnUrl && isTrustedCdnUrl(p.file!.cdnUrl)),
+      published: p.visibility === 'PUBLIC',
+      admin,
+      streamUrl: `${prefix}/media`,
+      imageUrl: `${prefix}/image`,
+      mediaType: p.type,
+    })
+    : { mediaUrl: '', imageUrl: '' };
   return { id: p.id, categoryId: p.albumId, subcategoryId: p.subcategoryId, title: p.title, caption: p.caption, altText: p.altText, displayOrder: p.displayOrder, published: p.visibility === 'PUBLIC', uploadedAt: p.createdAt, updatedAt: p.updatedAt,
-    type: p.type, mediaUrl: p.file && !p.file.deletedAt ? `/${admin ? 'admin' : 'public'}/gallery/photos/${p.id}/media` : '',
-    imageUrl: p.file && !p.file.deletedAt ? `/${admin ? 'admin' : 'public'}/gallery/photos/${p.id}/image` : '', fileSizeBytes: p.file?.sizeBytes, width: p.width ?? undefined, height: p.height ?? undefined, aspect: p.aspect };
+    type: p.type, mediaUrl: delivery.mediaUrl, imageUrl: delivery.imageUrl, thumbnailUrl: delivery.thumbnailUrl, srcSet: delivery.srcSet, fileSizeBytes: p.file?.sizeBytes, width: p.width ?? undefined, height: p.height ?? undefined, aspect: p.aspect };
 }
 export async function categories(query: unknown, admin: boolean) {
   const page = paginationQuerySchema.parse(query);
@@ -182,13 +194,19 @@ export async function uploadPhoto(actor: AuthenticatedUser, input: unknown, file
     caption: z.string().trim().max(10000, 'Description must be 10,000 characters or fewer.').optional(),
   }).strict().parse(input);
   const metadata = await inspectMedia(file);
-  return mutate(actor, 'PhotoUploaded', 'photos', body.categoryId, async db => {
-    await album(db, body.categoryId);
-    await validateAssignment(db, body.categoryId, body.subcategoryId);
-    const stored = await db.fileObject.create({ data: { uploaderId: actor.id, storageKey: file!.filename, originalName: file!.originalname.slice(0, 191), mimeType: file!.mimetype, sizeBytes: file!.size, checksum: metadata.checksum, visibility: 'PRIVATE', galleryManaged: true } });
-    const record = await db.galleryItem.create({ data: { albumId: body.categoryId, subcategoryId: body.subcategoryId, fileId: stored.id, type: metadata.type, visibility: 'PRIVATE', title: body.title || file!.originalname.replace(/\.[^.]+$/, '').slice(0, 191) || 'Photograph', caption: body.caption ?? '', altText: '', capturedAt: new Date(), location: '', photographer: '', creditLine: '', sizeMB: file!.size / 1024 / 1024, width: metadata.width, height: metadata.height, aspect: metadata.aspect, resolution: `${metadata.width}x${metadata.height}`, displayOrder: await db.galleryItem.count({ where: { albumId: body.categoryId } }) + 1 }, include: { file: true } });
-    return photoDto(record, true);
-  });
+  const storedMedia = await storeConfigurableMedia({ file: file!, folder: 'gallery', mediaType: metadata.type });
+  try {
+    return await mutate(actor, 'PhotoUploaded', 'photos', body.categoryId, async db => {
+      await album(db, body.categoryId);
+      await validateAssignment(db, body.categoryId, body.subcategoryId);
+      const stored = await db.fileObject.create({ data: { uploaderId: actor.id, storageKey: storedMedia.storageKey, cdnUrl: storedMedia.cdnUrl, originalName: file!.originalname.slice(0, 191), mimeType: file!.mimetype, sizeBytes: file!.size, checksum: metadata.checksum, visibility: 'PRIVATE', galleryManaged: true } });
+      const record = await db.galleryItem.create({ data: { albumId: body.categoryId, subcategoryId: body.subcategoryId, fileId: stored.id, type: metadata.type, visibility: 'PRIVATE', title: body.title || file!.originalname.replace(/\.[^.]+$/, '').slice(0, 191) || 'Photograph', caption: body.caption ?? '', altText: '', capturedAt: new Date(), location: '', photographer: '', creditLine: '', sizeMB: file!.size / 1024 / 1024, width: metadata.width, height: metadata.height, aspect: metadata.aspect, resolution: `${metadata.width}x${metadata.height}`, displayOrder: await db.galleryItem.count({ where: { albumId: body.categoryId } }) + 1 }, include: { file: true } });
+      return photoDto(record, true);
+    });
+  } catch (error) {
+    if (storedMedia.cdnUrl) await removeConfigurableMedia({ storageKey: storedMedia.storageKey, cdnUrl: storedMedia.cdnUrl, mimeType: file!.mimetype }).catch(() => undefined);
+    throw error;
+  }
 }
 export async function savePhoto(actor: AuthenticatedUser, id: string, input: unknown) {
   const body = photoBody.parse(input);
@@ -223,7 +241,7 @@ export async function purgeGalleryFiles() {
   const files = await prisma.fileObject.findMany({ where: { galleryManaged: true, deletedAt: { not: null }, purgedAt: null, ...unreferenced } });
   for (const file of files) {
     try {
-      await fs.unlink(assertSafePath(file.storageKey)).catch(error => { if (error.code !== 'ENOENT') throw error; });
+      await removeConfigurableMedia(file);
       await prisma.fileObject.update({ where: { id: file.id }, data: { purgedAt: new Date() } });
     } catch (error) { logger.error('Gallery file cleanup pending retry', { fileId: file.id, error: String(error) }); }
   }

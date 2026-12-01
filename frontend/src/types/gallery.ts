@@ -44,6 +44,7 @@ export interface GalleryPhoto {
   aspect?: 'landscape' | 'portrait' | 'square';
   type?: 'image' | 'video';
   mediaUrl?: string;
+  srcSet?: string;
 }
 
 export interface GalleryFilters {

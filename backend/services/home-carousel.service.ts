@@ -11,6 +11,8 @@ import { inspectImage } from './gallery-upload.service';
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 import { assertSafePath, uploadRoot } from '../utils/fileStorage';
+import { describeConfigurableMedia, removeConfigurableMedia, storeConfigurableMedia } from './configurable-media-cdn.service';
+import { isTrustedCdnUrl } from './s3-storage.service';
 
 export const HOME_CAROUSEL_LIMIT = 3;
 const maxBytes = 15 * 1024 * 1024;
@@ -48,12 +50,21 @@ const reorderBody = z.object({ direction: z.union([z.literal(-1), z.literal(1)])
 type SlideRecord = Prisma.HomeCarouselSlideGetPayload<{ include: { file: true } }>;
 
 function dto(slide: SlideRecord, admin: boolean) {
+  const stream = `${admin ? '/admin' : '/public'}/home-carousel/${slide.id}/image`;
+  const delivery = describeConfigurableMedia({
+    cdnUrl: slide.file.cdnUrl,
+    trusted: Boolean(slide.file.cdnUrl && isTrustedCdnUrl(slide.file.cdnUrl)),
+    published: slide.published,
+    admin,
+    streamUrl: stream,
+    mediaType: 'image',
+  });
   return {
     id: slide.id,
     altText: slide.altText,
     displayOrder: slide.displayOrder,
     ...(admin ? { published: slide.published, name: slide.file.originalName } : {}),
-    imageUrl: `${admin ? '/admin' : '/public'}/home-carousel/${slide.id}/image`,
+    imageUrl: delivery.imageUrl,
   };
 }
 
@@ -93,6 +104,7 @@ async function normalize(db: Prisma.TransactionClient) {
 
 export async function uploadSlide(actor: AuthenticatedUser, file?: Express.Multer.File) {
   const metadata = await inspectImage(file);
+  const storedMedia = await storeConfigurableMedia({ file: file!, folder: 'home-carousel', mediaType: 'image' });
   try {
     return await prisma.$transaction(async db => {
       const count = await db.homeCarouselSlide.count();
@@ -102,7 +114,8 @@ export async function uploadSlide(actor: AuthenticatedUser, file?: Express.Multe
       const stored = await db.fileObject.create({
         data: {
           uploaderId: actor.id,
-          storageKey: file!.filename,
+          storageKey: storedMedia.storageKey,
+          cdnUrl: storedMedia.cdnUrl,
           originalName: file!.originalname.slice(0, 191),
           mimeType: file!.mimetype,
           sizeBytes: file!.size,
@@ -125,7 +138,11 @@ export async function uploadSlide(actor: AuthenticatedUser, file?: Express.Multe
       return dto(await db.homeCarouselSlide.findUniqueOrThrow({ where: { id: created.id }, include: { file: true } }), true);
     });
   } catch (error) {
-    await fsp.unlink(assertSafePath(file!.filename)).catch(() => undefined);
+    if (storedMedia.cdnUrl) {
+      await removeConfigurableMedia({ storageKey: storedMedia.storageKey, cdnUrl: storedMedia.cdnUrl, mimeType: file!.mimetype }).catch(() => undefined);
+    } else {
+      await fsp.unlink(assertSafePath(file!.filename)).catch(() => undefined);
+    }
     throw error;
   }
 }
@@ -182,8 +199,8 @@ export async function removeSlide(actor: AuthenticatedUser, id: string) {
     await normalize(db);
     await writeAudit({ actorId: actor.id, action: 'HomeCarouselDeleted', entity: `HomeCarouselSlide ${id}`, entityType: 'HomeCarouselSlide', entityId: id, metadata: { fileId: current.fileId } }, db);
   });
-  await fsp.unlink(assertSafePath(current.file.storageKey)).catch(error => {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') logger.error('Carousel photograph cleanup pending', { fileId: current.fileId, error: String(error) });
+  await removeConfigurableMedia(current.file).catch(error => {
+    logger.error('Carousel photograph cleanup pending', { fileId: current.fileId, error: String(error) });
   });
   return { removed: true };
 }

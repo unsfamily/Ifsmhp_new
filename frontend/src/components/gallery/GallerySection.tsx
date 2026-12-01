@@ -122,7 +122,9 @@ function PhotoGrid({
             aria-label={`Open ${photo.title}`}
           >
             <GalleryMedia
-              src={photo.mediaUrl || photo.imageUrl}
+              src={photo.thumbnailUrl || photo.mediaUrl || photo.imageUrl}
+              srcSet={photo.srcSet}
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
               mediaType={photo.type ?? 'image'}
               alt={photo.altText || photo.title}
               className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.04]"

@@ -9,9 +9,11 @@ type GalleryMediaProps = {
   className?: string;
   controls?: boolean;
   muted?: boolean;
+  srcSet?: string;
+  sizes?: string;
 };
 
-export default function GalleryMedia({ src, mediaType, alt, className, controls = false, muted = true }: GalleryMediaProps) {
+export default function GalleryMedia({ src, mediaType, alt, className, controls = false, muted = true, srcSet, sizes }: GalleryMediaProps) {
   const { user } = useAuth();
   const protectedSource = src.startsWith('/admin/gallery/');
   const [resolved, setResolved] = useState<{ source: string; owner?: string; url: string } | null>(null);
@@ -55,5 +57,16 @@ export default function GalleryMedia({ src, mediaType, alt, className, controls 
     );
   }
 
-  return <img src={resolvedSource} alt={alt} className={className} loading="lazy" decoding="async" />;
+  const responsive = !protectedSource && !src.startsWith('/public/gallery/');
+  return (
+    <img
+      src={resolvedSource}
+      srcSet={responsive ? srcSet : undefined}
+      sizes={responsive ? sizes : undefined}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+    />
+  );
 }

@@ -25,6 +25,10 @@ function SlidePreview({ src, alt }: { src: string; alt: string }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     if (!src || user?.role !== 'ADMIN') return;
+    if (src.startsWith('https://')) {
+      setUrl(src);
+      return;
+    }
     const controller = new AbortController();
     let objectUrl = '';
     apiClient.get<Blob>(src, { responseType: 'blob', signal: controller.signal }).then(response => {
