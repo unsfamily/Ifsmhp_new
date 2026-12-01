@@ -1,4 +1,5 @@
 import GalleryMedia from './GalleryMedia';
+import { srcSetUrl } from '../media/srcSetUrl';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Images,
@@ -122,7 +123,9 @@ function PhotoGrid({
             aria-label={`Open ${photo.title}`}
           >
             <GalleryMedia
-              src={photo.mediaUrl || photo.imageUrl}
+              src={photo.thumbnailUrl || photo.mediaUrl || photo.imageUrl}
+              srcSet={photo.srcSet}
+              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
               mediaType={photo.type ?? 'image'}
               alt={photo.altText || photo.title}
               className="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-[1.04]"
@@ -270,7 +273,9 @@ function Lightbox({
           <div className="md:col-span-3 bg-forum-950 border-b md:border-b-0 md:border-r border-paper-border relative">
             <div className="min-h-[280px] sm:min-h-[380px] md:min-h-[540px] flex items-center justify-center p-3 sm:p-5">
               <GalleryMedia
-                src={photo.mediaUrl || photo.imageUrl}
+                key={photo.id}
+                src={photo.type === 'video' ? (photo.mediaUrl || photo.imageUrl) : (photo.viewerUrl || srcSetUrl(photo.srcSet, 960) || photo.thumbnailUrl || photo.mediaUrl || photo.imageUrl)}
+                fallbackSrc={photo.type === 'video' ? undefined : (srcSetUrl(photo.srcSet, 960) || photo.thumbnailUrl || photo.mediaUrl || photo.imageUrl)}
                 mediaType={photo.type ?? 'image'}
                 alt={photo.altText || photo.title}
                 className="max-h-[72vh] w-auto max-w-full h-auto object-contain rounded-xl shadow-2xl ring-1 ring-white/10"

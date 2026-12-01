@@ -16,6 +16,8 @@ export interface AwardEventMediaItem {
   mediaUrl: string;
   /** Cached WebP preview for image tiles; null for videos. */
   thumbUrl?: string | null;
+  /** Large WebP for the lightbox. The original stays on mediaUrl. */
+  viewerUrl?: string | null;
   /** Responsive WebP candidates when the asset is on CloudFront. */
   srcSet?: string | null;
   /** Optional poster frame for videos. */
@@ -58,6 +60,7 @@ function withResolvedUrls(items: AwardEventMediaItem[]) {
     ...item,
     mediaUrl: awardEventMediaUrl(item.mediaUrl),
     thumbUrl: resolveMaybeUrl(item.thumbUrl),
+    viewerUrl: resolveMaybeUrl(item.viewerUrl),
     srcSet: item.srcSet
       ? item.srcSet
           .split(',')

@@ -721,7 +721,9 @@ function PhotosPanel({
                       <td className="px-4 py-3 align-top">
                         <div className="h-16 w-20 overflow-hidden rounded-lg ring-1 ring-paper-border bg-forum-100">
                                   <GalleryMedia
-                                    src={p.mediaUrl || p.imageUrl}
+                                    src={p.thumbnailUrl || p.mediaUrl || p.imageUrl}
+                                    srcSet={p.srcSet}
+                                    sizes="80px"
                                     mediaType={p.type ?? 'image'}
                             alt={p.altText || p.title}
                             className="h-full w-full object-cover"
@@ -1433,7 +1435,7 @@ function PhotoDialog({
               </label>
               <div className="overflow-hidden rounded-2xl ring-1 ring-paper-border bg-forum-100 aspect-video">
                 <GalleryMedia
-                  src={photo.mediaUrl || photo.imageUrl}
+                  src={photo.thumbnailUrl || photo.viewerUrl || photo.mediaUrl || photo.imageUrl}
                           mediaType={photo.type ?? 'image'}
                   alt={photo.altText || photo.title}
                   className="h-full w-full object-cover"

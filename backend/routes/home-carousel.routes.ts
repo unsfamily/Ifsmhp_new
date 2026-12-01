@@ -8,6 +8,7 @@ import { sendSuccess } from '../utils/apiResponse';
 import { ApiError } from '../utils/ApiError';
 import { assertSafePath } from '../utils/fileStorage';
 import * as carousel from '../services/home-carousel.service';
+import { cdnRedirectTarget } from '../services/configurable-media-cdn.service';
 
 export const homeCarouselAdminRoutes = Router();
 export const homeCarouselPublicRoutes = Router();
@@ -15,6 +16,12 @@ homeCarouselAdminRoutes.use(requireAuth, requireRole('ADMIN'));
 
 const streamSlide = (admin: boolean): RequestHandler => asyncHandler(async (req, res) => {
   const file = await carousel.slideFile(req.params.id!, admin);
+  const cdnTarget = cdnRedirectTarget(file, req.query.w);
+  if (cdnTarget) {
+    res.setHeader('Cache-Control', admin ? 'private, no-store' : 'public, max-age=300');
+    res.redirect(302, cdnTarget);
+    return;
+  }
   const absolute = assertSafePath(file.storageKey);
   const stat = await fsp.stat(absolute).catch(() => { throw ApiError.notFound('Photograph not found'); });
   if (!stat.isFile()) throw ApiError.notFound('Photograph not found');

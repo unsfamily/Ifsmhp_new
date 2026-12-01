@@ -9,12 +9,19 @@ import { assertSafePath } from '../utils/fileStorage';
 import { ApiError } from '../utils/ApiError';
 import * as gallery from '../services/gallery.service';
 import { galleryPolicy, galleryUpload } from '../services/gallery-upload.service';
+import { cdnRedirectTarget } from '../services/configurable-media-cdn.service';
 
 export const galleryAdminRoutes = Router();
 export const galleryPublicRoutes = Router();
 galleryAdminRoutes.use(requireAuth, requireRole('ADMIN'));
 const streamMedia = (admin: boolean): RequestHandler => asyncHandler(async (req, res) => {
   const file = await gallery.mediaFile(req.params.id!, admin);
+  const cdnTarget = cdnRedirectTarget(file, req.query.w);
+  if (cdnTarget) {
+    res.setHeader('Cache-Control', admin ? 'private, no-store' : 'public, max-age=300');
+    res.redirect(302, cdnTarget);
+    return;
+  }
   const absolute = assertSafePath(file.storageKey);
   const stat = await fsp.stat(absolute).catch(() => { throw ApiError.notFound('Media not found'); });
   if (!stat.isFile()) throw ApiError.notFound('Media not found');

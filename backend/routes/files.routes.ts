@@ -18,6 +18,7 @@ import { writeAudit } from '../services/audit.service';
 import { recordOpening } from '../services/document-exchange.service';
 import { logger } from '../utils/logger';
 import { authorizeCommunityFile } from '../services/community-access.service';
+import { isTrustedCdnUrl } from '../services/s3-storage.service';
 import {
   createRegistrationClaimToken,
   REGISTRATION_MAX_BYTES,
@@ -317,6 +318,24 @@ router.get(
       file.messageAttachments.some(canReadMessage);
 
     if (!allowed) throw ApiError.notFound('File not found');
+
+    // Gallery and carousel originals live on CloudFront once published. The
+    // authenticated download follows the same object instead of a deleted local file.
+    // Credentials and other private files never take this branch.
+    if (
+      (file.galleryManaged || file.carouselManaged)
+      && !file.credentials.length
+      && !file.membershipLetters.length
+      && file.cdnUrl
+      && isTrustedCdnUrl(file.cdnUrl)
+    ) {
+      if (req.method === 'GET' && (user.role === 'ADMIN' || file.visibility !== 'PUBLIC' || file.messageAttachments.length)) {
+        await writeAudit({ actorId: user.id, action: 'FileAccessGranted', entity: `FileObject ${file.id}`, outcome: 'ACCESS_GRANTED', metadata: { fileId: file.id } });
+      }
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.redirect(302, file.cdnUrl);
+      return;
+    }
 
     // Open before sending headers or auditing access. Resolve symlinks too, and
     // stream this same descriptor so an unlink between check and read is safe.

@@ -1,7 +1,29 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { awardEventMediaAlt, type AwardEventMediaItem } from '../../api/awardEventMedia';
 import { CdnVideo } from '../media';
+import { srcSetUrl } from '../media/srcSetUrl';
+
+function fullViewSources(item: AwardEventMediaItem) {
+  const cached = srcSetUrl(item.srcSet, 960) || item.thumbUrl || item.mediaUrl;
+  return { preferred: item.viewerUrl || cached, fallback: cached };
+}
+
+function FullViewImage({ item, alt, className }: { item: AwardEventMediaItem; alt: string; className: string }) {
+  const sources = fullViewSources(item);
+  const [src, setSrc] = useState(sources.preferred);
+  useEffect(() => { setSrc(sources.preferred); }, [sources.preferred]);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      decoding="async"
+      fetchPriority="high"
+      onError={() => { if (src !== sources.fallback) setSrc(sources.fallback); }}
+    />
+  );
+}
 
 export default function AwardEventLightbox({
   items,
@@ -92,12 +114,11 @@ export default function AwardEventLightbox({
                 className="max-h-[min(78vh,920px)] w-auto max-w-full bg-black shadow-[0_24px_80px_rgba(0,0,0,.45)]"
               />
             ) : (
-              <img
-                src={current.mediaUrl}
+              <FullViewImage
+                key={current.id}
+                item={current}
                 alt={awardEventMediaAlt(current, { index, total, eventLabel: title })}
                 className="max-h-[min(78vh,920px)] w-auto max-w-full object-contain shadow-[0_24px_80px_rgba(0,0,0,.45)]"
-                decoding="async"
-                fetchPriority="high"
               />
             )}
           </figure>
@@ -137,7 +158,7 @@ export default function AwardEventLightbox({
                     />
                   ) : (
                     <img
-                      src={item.mediaUrl}
+                      src={item.thumbUrl || item.mediaUrl}
                       alt={awardEventMediaAlt(item, { index: itemIndex, total, eventLabel: title })}
                       className="h-full w-full object-cover"
                     />
