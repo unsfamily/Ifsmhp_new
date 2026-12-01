@@ -5,7 +5,7 @@ import { prisma } from '../config/database';
 import { effectiveSettings } from './settings.service';
 import { writeAudit } from './audit.service';
 import { ApiError } from '../utils/ApiError';
-import { applicationFeeUpiPayment, legacyMembershipPolicy, membershipSettings, manualMemberId, isApplicationFeeExempt, isCvOptional, isSchoolStudent, normalizePaymentReference, paymentReference, type MembershipPolicy, type MembershipPolicySnapshot } from '../domain/membership';
+import { applicationFeeUpiPayment, legacyMembershipPolicy, membershipSettings, manualMemberId, isApplicationFeeExempt, isCvOptional, isRetiredProfessionalType, isSchoolStudent, normalizePaymentReference, paymentReference, type MembershipPolicy, type MembershipPolicySnapshot } from '../domain/membership';
 import { REGISTRATION_MAX_BYTES, resolveRegistrationDocuments, verifyRegistrationClaimToken, type RegistrationDocumentClaim } from './registration-documents.service';
 type DB = Prisma.TransactionClient;
 export const policyFor = (value: unknown): MembershipPolicy => value == null ? { ...legacyMembershipPolicy } : membershipSettings.parse(value);
@@ -71,6 +71,7 @@ export function applicationFeeOutstanding(
 export function approvalProblems(app: Application) {
   const problems: string[] = [], p = policyFor(app.policySnapshot);
   if (app.archivedAt) problems.push('Restore the archived application first.');
+  if (isRetiredProfessionalType(app.profile.professionalType)) problems.push('The professional type Others is no longer accepted, so this application cannot be approved.');
   // Historical applications were already accepted under the legacy review process.
   if (app.policySnapshot) {
     const kinds = evidenceKinds(p, app.profile.professionalType);

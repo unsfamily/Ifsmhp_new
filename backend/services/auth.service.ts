@@ -2,7 +2,7 @@ import { promises as fsp } from 'node:fs';
 import { currentMembershipPolicy, policyFor, validateMembershipEvidence, createCharge, assertRegistrationPayment, recordRegistrationPayment } from './membership-policy.service';
 import { copyStoredImageAsAvatar } from './avatar-storage.service';
 import { assertSafePath } from '../utils/fileStorage';
-import { isApplicationFeeExempt, isSchoolStudent, policySnapshotValues } from '../domain/membership';
+import { isApplicationFeeExempt, isRetiredProfessionalType, isSchoolStudent, policySnapshotValues } from '../domain/membership';
 import type { MembershipPolicySnapshot } from '../domain/membership';
 import { notifyAdmins } from './admin-notifications.service';
 import { newAdminPassword } from '../domain/admin-profile';
@@ -186,6 +186,9 @@ async function issueSession(
 }
 
 export async function registerApplicant(input: RegisterInput, req: Request) {
+  if (isRetiredProfessionalType(input.professionalType)) {
+    throw ApiError.unprocessable('The professional type Others is no longer accepted.', [{ field: 'professionalType', message: 'Select a professional type from the list.' }]);
+  }
   const email = normalizeEmail(input.email);
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing && !existing.deletedAt) {

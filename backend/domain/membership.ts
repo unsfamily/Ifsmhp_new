@@ -71,6 +71,9 @@ export const APPLICATION_FEE_EXEMPT_TYPE = 'Student';
 /** School applicants answer only their research interest. STEM students joining college keep the full form. */
 export const SCHOOL_STUDENT_TYPE = 'School Student';
 export const STEM_COLLEGE_STUDENT_TYPE = 'STEM Student (joining college)';
+/** Retired registration category. Existing profiles may still store it; new applications cannot select or be approved with it. */
+export const RETIRED_PROFESSIONAL_TYPE = 'Others';
+export const isRetiredProfessionalType = (professionalType: string) => professionalType.trim().toLowerCase() === RETIRED_PROFESSIONAL_TYPE.toLowerCase();
 const FEE_EXEMPT_TYPES = new Set([APPLICATION_FEE_EXEMPT_TYPE, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE]);
 export const isApplicationFeeExempt = (professionalType: string) => FEE_EXEMPT_TYPES.has(professionalType.trim());
 export const isSchoolStudent = (professionalType: string) => professionalType.trim() === SCHOOL_STUDENT_TYPE;

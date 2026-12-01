@@ -156,6 +156,19 @@ describe('Membership settings, registration and review', () => {
     const memberView = await request(app).get(api + '/members/me/profile').set('Authorization', `Bearer ${verified.body.data.accessToken}`); expect(memberView.status).toBe(200);
     const auditRows = await prisma.auditLog.findMany({ where: { entityId: id } }); expect(JSON.stringify(auditRows)).not.toContain(payload.waiverReason); expect(JSON.stringify(auditRows)).not.toContain('referrer@example.test');
   });
+  it('rejects the retired Others professional type and blocks approval of that category', async () => {
+    const snap = await policy({ requireProfile: false, requireCredential: false });
+    const photo = { kind: 'PHOTO' as const, ...await upload('png') };
+    const others = await request(app).post(api + '/auth/otp/request').send({ ...input([photo], 'Others'), purpose: 'REGISTER', policyRevision: snap.revision });
+    expect(others.status).toBe(422);
+    expect(JSON.stringify(others.body)).toContain('Others');
+    const pending = await applicant({ requireProfile: false, requireCredential: false });
+    await prisma.memberProfile.update({ where: { id: pending.profileId }, data: { professionalType: 'Others' } });
+    const view = await detail(pending.id);
+    expect(view.body.data.approvalProblems).toContain('The professional type Others is no longer accepted, so this application cannot be approved.');
+    expect((await approve(pending.id)).status).toBe(422);
+    expect((await request(app).post(`${api}/admin/members/${pending.id}/reject`).set('Authorization', `Bearer ${token}`).send({ reason: 'The selected category was no more valid hence rejecting the application' })).status).toBe(200);
+  });
   it('requires a policy refresh when the submitted form revision is stale', async () => {
     await policy({ requireProfile: false, requireCredential: false });
     const r = await request(app).post(api + '/auth/otp/request').send({ ...input(), purpose: 'REGISTER', policyRevision: 0 }); expect(r.status).toBe(409);
