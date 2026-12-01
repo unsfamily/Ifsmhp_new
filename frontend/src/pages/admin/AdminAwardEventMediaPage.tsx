@@ -30,12 +30,17 @@ function isAllowedUpload(file: File, type: AwardMediaType) {
 
 function MediaPreview({ item }: { item: AwardEventMediaItem }) {
   const { user } = useAuth();
+  const previewSrc = item.mediaType === 'image' ? (item.thumbUrl || item.viewerUrl || item.mediaUrl) : item.mediaUrl;
   const [url, setUrl] = useState('');
   useEffect(() => {
-    if (!item.mediaUrl || user?.role !== 'ADMIN') return;
+    if (!previewSrc || user?.role !== 'ADMIN') return;
+    if (previewSrc.startsWith('https://')) {
+      setUrl(previewSrc);
+      return;
+    }
     const controller = new AbortController();
     let objectUrl = '';
-    apiClient.get<Blob>(item.mediaUrl, { responseType: 'blob', signal: controller.signal }).then(response => {
+    apiClient.get<Blob>(previewSrc, { responseType: 'blob', signal: controller.signal }).then(response => {
       if (controller.signal.aborted) return;
       objectUrl = URL.createObjectURL(response.data);
       setUrl(objectUrl);
@@ -46,7 +51,7 @@ function MediaPreview({ item }: { item: AwardEventMediaItem }) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [item.mediaUrl, user?.id, user?.role]);
+  }, [previewSrc, user?.id, user?.role]);
 
   const alt = awardEventMediaAlt(item);
   if (!url) {

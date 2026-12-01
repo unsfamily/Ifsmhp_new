@@ -1,6 +1,9 @@
-/** Widths shared with the award gallery. Each width is one immutable WebP object. */
+/** Grid widths. The full-screen view uses VIEWER_WIDTH and is not part of srcSet. */
 export const THUMB_WIDTHS = [320, 640, 960] as const;
 export const DEFAULT_THUMB_WIDTH = 640;
+/** Large enough for the lightbox (max height about 920px) without sending the original. */
+export const VIEWER_WIDTH = 1600;
+export const VARIANT_WIDTHS = [...THUMB_WIDTHS, VIEWER_WIDTH] as const;
 
 export type ThumbWidth = (typeof THUMB_WIDTHS)[number];
 
@@ -8,6 +11,7 @@ export interface ConfigurableMediaUrls {
   mediaUrl: string;
   imageUrl: string;
   thumbnailUrl?: string;
+  viewerUrl?: string;
   srcSet?: string;
 }
 
@@ -23,6 +27,10 @@ export function cdnVariantKey(storageKey: string, width: number) {
 
 export function isThumbWidth(width: number): width is ThumbWidth {
   return (THUMB_WIDTHS as readonly number[]).includes(width);
+}
+
+export function isVariantWidth(width: number): boolean {
+  return (VARIANT_WIDTHS as readonly number[]).includes(width);
 }
 
 /**
@@ -50,6 +58,7 @@ export function describeConfigurableMedia(input: {
     mediaUrl: input.cdnUrl,
     imageUrl: input.cdnUrl,
     thumbnailUrl: image ? cdnVariantUrl(input.cdnUrl, DEFAULT_THUMB_WIDTH) : undefined,
+    viewerUrl: image ? cdnVariantUrl(input.cdnUrl, VIEWER_WIDTH) : undefined,
     srcSet: image
       ? THUMB_WIDTHS.map(width => `${cdnVariantUrl(input.cdnUrl!, width)} ${width}w`).join(', ')
       : undefined,
@@ -69,7 +78,7 @@ export function cdnRedirectTarget(
   if (
     width !== null
     && Number.isFinite(width)
-    && isThumbWidth(width)
+    && isVariantWidth(width)
     && file.mimeType.startsWith('image/')
   ) {
     const variant = cdnVariantUrl(file.cdnUrl, width);

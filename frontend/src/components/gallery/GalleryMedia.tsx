@@ -11,21 +11,25 @@ type GalleryMediaProps = {
   muted?: boolean;
   srcSet?: string;
   sizes?: string;
+  fallbackSrc?: string;
 };
 
-export default function GalleryMedia({ src, mediaType, alt, className, controls = false, muted = true, srcSet, sizes }: GalleryMediaProps) {
+export default function GalleryMedia({ src, mediaType, alt, className, controls = false, muted = true, srcSet, sizes, fallbackSrc }: GalleryMediaProps) {
   const { user } = useAuth();
-  const protectedSource = src.startsWith('/admin/gallery/');
+  const [useFallback, setUseFallback] = useState(false);
+  useEffect(() => { setUseFallback(false); }, [src]);
+  const activeSrc = useFallback && fallbackSrc ? fallbackSrc : src;
+  const protectedSource = activeSrc.startsWith('/admin/gallery/');
   const [resolved, setResolved] = useState<{ source: string; owner?: string; url: string } | null>(null);
 
   useEffect(() => {
-    if (!src || !protectedSource || user?.role !== 'ADMIN') return;
+    if (!activeSrc || !protectedSource || user?.role !== 'ADMIN') return;
     const controller = new AbortController();
     let url: string | undefined;
-    apiClient.get<Blob>(src, { responseType: 'blob', signal: controller.signal }).then(response => {
+    apiClient.get<Blob>(activeSrc, { responseType: 'blob', signal: controller.signal }).then(response => {
       if (controller.signal.aborted) return;
       url = URL.createObjectURL(response.data);
-      setResolved({ source: src, owner: user.id, url });
+      setResolved({ source: activeSrc, owner: user.id, url });
     }).catch(() => {
       if (!controller.signal.aborted) setResolved(null);
     });
@@ -33,15 +37,15 @@ export default function GalleryMedia({ src, mediaType, alt, className, controls 
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [src, protectedSource, user?.id, user?.role]);
+  }, [activeSrc, protectedSource, user?.id, user?.role]);
 
   const resolvedSource = protectedSource
-    ? resolved?.source === src && resolved.owner === user?.id && user?.role === 'ADMIN'
+    ? resolved?.source === activeSrc && resolved.owner === user?.id && user?.role === 'ADMIN'
       ? resolved.url
       : undefined
-    : src.startsWith('/public/gallery/')
-      ? `${apiClient.defaults.baseURL}${src}`
-      : src;
+    : activeSrc.startsWith('/public/gallery/')
+      ? `${apiClient.defaults.baseURL}${activeSrc}`
+      : activeSrc;
 
   if (mediaType === 'video') {
     return (
@@ -57,7 +61,7 @@ export default function GalleryMedia({ src, mediaType, alt, className, controls 
     );
   }
 
-  const responsive = !protectedSource && !src.startsWith('/public/gallery/');
+  const responsive = !useFallback && !protectedSource && !activeSrc.startsWith('/public/gallery/');
   return (
     <img
       src={resolvedSource}
@@ -67,6 +71,9 @@ export default function GalleryMedia({ src, mediaType, alt, className, controls 
       className={className}
       loading="lazy"
       decoding="async"
+      onError={() => {
+        if (fallbackSrc && fallbackSrc !== activeSrc) setUseFallback(true);
+      }}
     />
   );
 }

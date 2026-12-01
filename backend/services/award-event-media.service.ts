@@ -21,7 +21,7 @@ import {
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 import { assertSafePath, uploadRoot } from '../utils/fileStorage';
-import { cdnRedirectTarget, cdnVariantUrl, DEFAULT_THUMB_WIDTH, THUMB_WIDTHS } from './configurable-media-urls';
+import { cdnRedirectTarget, cdnVariantUrl, DEFAULT_THUMB_WIDTH, THUMB_WIDTHS, VARIANT_WIDTHS, VIEWER_WIDTH } from './configurable-media-urls';
 
 export { THUMB_WIDTHS };
 
@@ -91,6 +91,9 @@ function dto(item: MediaRecord, admin: boolean) {
   const thumbUrl = item.mediaType === 'image'
     ? (cdn ? awardMediaVariantUrl(cdn, DEFAULT_THUMB_WIDTH) : `${streamUrl}?w=${DEFAULT_THUMB_WIDTH}`)
     : null;
+  const viewerUrl = item.mediaType === 'image'
+    ? (cdn ? awardMediaVariantUrl(cdn, VIEWER_WIDTH) : `${streamUrl}?w=${VIEWER_WIDTH}`)
+    : null;
   const srcSet = item.mediaType === 'image' && cdn
     ? THUMB_WIDTHS.map(width => `${awardMediaVariantUrl(cdn, width)} ${width}w`).join(', ')
     : null;
@@ -103,6 +106,7 @@ function dto(item: MediaRecord, admin: boolean) {
     ...(admin ? { published: item.published, name: item.file.originalName, mimeType: item.file.mimeType, sizeBytes: item.file.sizeBytes } : {}),
     mediaUrl,
     thumbUrl,
+    viewerUrl,
     srcSet,
     posterUrl: null as string | null,
   };
@@ -123,7 +127,7 @@ export async function resolveMediaPath(
   const width = typeof widthParam === 'string' && widthParam.trim()
     ? Number.parseInt(widthParam, 10)
     : null;
-  const wantsThumb = width !== null && Number.isFinite(width) && (THUMB_WIDTHS as readonly number[]).includes(width);
+  const wantsThumb = width !== null && Number.isFinite(width) && (VARIANT_WIDTHS as readonly number[]).includes(width);
   if (!wantsThumb || !file.mimeType.startsWith('image/')) {
     return { absolute, mimeType: file.mimeType, originalName: file.originalName, cacheable: true };
   }
@@ -157,7 +161,7 @@ export function resolveCdnRedirect(
 }
 
 async function removeLocalThumbs(storageKey: string) {
-  await Promise.all(THUMB_WIDTHS.map(width =>
+  await Promise.all(VARIANT_WIDTHS.map(width =>
     fsp.unlink(assertSafePath(thumbStorageKey(storageKey, width))).catch(() => undefined),
   ));
 }
@@ -166,7 +170,7 @@ async function removeStoredFile(file: { storageKey: string; cdnUrl: string | nul
   if (isS3Object(file) && file.cdnUrl) {
     const keys = [file.storageKey];
     if (file.mimeType.startsWith('image/')) {
-      for (const width of THUMB_WIDTHS) keys.push(`${file.storageKey}.w${width}.webp`);
+      for (const width of VARIANT_WIDTHS) keys.push(`${file.storageKey}.w${width}.webp`);
     }
     await deleteObjects(keys);
     return;
@@ -197,11 +201,11 @@ async function persistUpload(file: Express.Multer.File, mediaType: MediaType) {
     writtenKeys.push(uploaded.key);
 
     if (mediaType === 'image') {
-      for (const width of THUMB_WIDTHS) {
+      for (const width of VARIANT_WIDTHS) {
         const body = await sharp(file.path, { failOn: 'error' })
           .rotate()
           .resize({ width, withoutEnlargement: true })
-          .webp({ quality: 72 })
+          .webp({ quality: width >= VIEWER_WIDTH ? 75 : 72 })
           .toBuffer();
         const variant = await uploadBuffer(body, `${objectKey}.w${width}.webp`, 'image/webp');
         writtenKeys.push(variant.key);

@@ -44,7 +44,9 @@ describe('configurable media CDN urls', () => {
     expect(urls.mediaUrl).toBe(cdn);
     expect(urls.imageUrl).toBe(cdn);
     expect(urls.thumbnailUrl).toBe(`${cdn}.w640.webp`);
+    expect(urls.viewerUrl).toBe(`${cdn}.w1600.webp`);
     expect(urls.srcSet).toBe(`${cdn}.w320.webp 320w, ${cdn}.w640.webp 640w, ${cdn}.w960.webp 960w`);
+    expect(urls.srcSet).not.toContain('1600w');
   });
 
   it('does not publish a draft URL on the public response', () => {
@@ -79,6 +81,7 @@ describe('configurable media CDN urls', () => {
 
   it('redirects an image width query to the matching variant and rejects other hosts', () => {
     expect(cdnRedirectTarget({ cdnUrl: cdn, mimeType: 'image/jpeg' }, '640', isTrusted)).toBe(`${cdn}.w640.webp`);
+    expect(cdnRedirectTarget({ cdnUrl: cdn, mimeType: 'image/jpeg' }, '1600', isTrusted)).toBe(`${cdn}.w1600.webp`);
     expect(cdnRedirectTarget({ cdnUrl: cdn, mimeType: 'image/jpeg' }, '100', isTrusted)).toBe(cdn);
     expect(cdnRedirectTarget({ cdnUrl: cdn, mimeType: 'video/mp4' }, '640', isTrusted)).toBe(cdn);
     expect(cdnRedirectTarget({ cdnUrl: 'https://evil.example/a.jpg', mimeType: 'image/jpeg' }, undefined, isTrusted)).toBeNull();

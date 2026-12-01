@@ -1435,7 +1435,7 @@ function PhotoDialog({
               </label>
               <div className="overflow-hidden rounded-2xl ring-1 ring-paper-border bg-forum-100 aspect-video">
                 <GalleryMedia
-                  src={photo.mediaUrl || photo.imageUrl}
+                  src={photo.thumbnailUrl || photo.viewerUrl || photo.mediaUrl || photo.imageUrl}
                           mediaType={photo.type ?? 'image'}
                   alt={photo.altText || photo.title}
                   className="h-full w-full object-cover"

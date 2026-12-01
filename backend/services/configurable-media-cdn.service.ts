@@ -9,13 +9,15 @@ import {
   deleteObjects,
   isS3Configured,
   isTrustedCdnUrl,
+  objectExists,
   uploadBuffer,
   uploadFile,
 } from './s3-storage.service';
 import {
   cdnRedirectTarget as redirectTarget,
   cdnVariantKey,
-  THUMB_WIDTHS,
+  VARIANT_WIDTHS,
+  VIEWER_WIDTH,
 } from './configurable-media-urls';
 
 export {
@@ -24,6 +26,8 @@ export {
   DEFAULT_THUMB_WIDTH,
   describeConfigurableMedia,
   THUMB_WIDTHS,
+  VARIANT_WIDTHS,
+  VIEWER_WIDTH,
 } from './configurable-media-urls';
 
 const BACKFILL_CONCURRENCY = 2;
@@ -72,12 +76,8 @@ export async function storeConfigurableMedia(input: {
     });
     writtenKeys.push(uploaded.key);
     if (input.mediaType === 'image') {
-      for (const width of THUMB_WIDTHS) {
-        const body = await sharp(input.file.path, { failOn: 'error' })
-          .rotate()
-          .resize({ width, withoutEnlargement: true })
-          .webp({ quality: 72 })
-          .toBuffer();
+      for (const width of VARIANT_WIDTHS) {
+        const body = await webpVariant(input.file.path, width);
         const variant = await uploadBuffer(body, `${objectKey}.w${width}.webp`, 'image/webp');
         writtenKeys.push(variant.key);
       }
@@ -98,7 +98,7 @@ export async function removeConfigurableMedia(file: { storageKey: string; cdnUrl
     }
     const keys = [file.storageKey];
     if (file.mimeType.startsWith('image/')) {
-      for (const width of THUMB_WIDTHS) keys.push(cdnVariantKey(file.storageKey, width));
+      for (const width of VARIANT_WIDTHS) keys.push(cdnVariantKey(file.storageKey, width));
     }
     await deleteObjects(keys);
     return;
@@ -118,7 +118,10 @@ let backfillStopped = false;
 export function startConfigurableMediaBackfill(): () => Promise<void> {
   if (!isS3Configured() || env.isTest) return async () => undefined;
   backfillStopped = false;
-  const run = backfillPublishedMedia().catch(error => {
+  const run = (async () => {
+    await backfillPublishedMedia();
+    await ensureViewerVariants();
+  })().catch(error => {
     logger.error('Configurable media CDN backfill failed', { error: String(error) });
   });
   return async () => {
@@ -232,6 +235,72 @@ async function publishLocalFile(file: {
     }
     logger.error('Configurable media backfill item failed', { fileId: file.id, error: String(error) });
   }
+}
+
+function webpVariant(source: string | Buffer, width: number) {
+  return sharp(source, { failOn: 'error' })
+    .rotate()
+    .resize({ width, withoutEnlargement: true })
+    .webp({ quality: width >= VIEWER_WIDTH ? 75 : 72 })
+    .toBuffer();
+}
+
+/**
+ * Award photographs already on CloudFront were stored before the viewer size
+ * existed. Create the missing 1600px WebP from the original so the lightbox
+ * does not download the full file. Grid sizes are left untouched.
+ */
+async function ensureViewerVariants() {
+  const files = await prisma.fileObject.findMany({
+    where: {
+      deletedAt: null,
+      cdnUrl: { not: null },
+      mimeType: { startsWith: 'image/' },
+      credentials: { none: {} },
+      membershipLetters: { none: {} },
+      paymentScreenshots: { none: {} },
+      nominationCvs: { none: {} },
+      nominationPhotos: { none: {} },
+      inquiryAttachments: { none: {} },
+      messageAttachments: { none: {} },
+      announcementPdf: { is: null },
+      OR: [
+        { awardMediaManaged: true, awardEventMedia: { some: { published: true } } },
+        { galleryManaged: true, galleryItems: { some: { visibility: 'PUBLIC', album: { visibility: 'PUBLIC' } } } },
+        { carouselManaged: true, homeCarouselSlides: { some: { published: true } } },
+      ],
+    },
+    select: { id: true, storageKey: true, cdnUrl: true },
+    take: BACKFILL_LIMIT,
+    orderBy: { createdAt: 'asc' },
+  });
+  const missing: typeof files = [];
+  for (const file of files) {
+    if (backfillStopped) return;
+    if (!file.cdnUrl || !isTrustedCdnUrl(file.cdnUrl)) continue;
+    const exists = await objectExists(cdnVariantKey(file.storageKey, VIEWER_WIDTH));
+    if (!exists) missing.push(file);
+  }
+  if (!missing.length) return;
+  logger.info('Configurable media viewer variants started', { count: missing.length });
+  await mapPool(missing, BACKFILL_CONCURRENCY, async file => {
+    if (backfillStopped || !file.cdnUrl) return;
+    try {
+      const response = await fetch(file.cdnUrl);
+      if (!response.ok) {
+        logger.warn('Configurable media viewer source was not readable', { fileId: file.id, status: response.status });
+        return;
+      }
+      const body = await webpVariant(Buffer.from(await response.arrayBuffer()), VIEWER_WIDTH);
+      const prefix = (env.AWS_S3_KEY_PREFIX || 'ifsmhp').replace(/^\/+|\/+$/g, '');
+      const normalized = file.storageKey.replace(/^\/+/, '');
+      const unprefixed = normalized.startsWith(`${prefix}/`) ? normalized.slice(prefix.length + 1) : normalized;
+      await uploadBuffer(body, `${unprefixed}.w${VIEWER_WIDTH}.webp`, 'image/webp');
+    } catch (error) {
+      logger.error('Configurable media viewer variant failed', { fileId: file.id, error: String(error) });
+    }
+  });
+  logger.info('Configurable media viewer variants finished', { count: missing.length });
 }
 
 async function mapPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {

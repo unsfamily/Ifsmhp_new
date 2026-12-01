@@ -45,6 +45,7 @@ export interface GalleryPhoto {
   type?: 'image' | 'video';
   mediaUrl?: string;
   srcSet?: string;
+  viewerUrl?: string;
 }
 
 export interface GalleryFilters {

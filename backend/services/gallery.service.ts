@@ -43,7 +43,7 @@ function photoDto(p: Prisma.GalleryItemGetPayload<{ include: { file: true } }>, 
     })
     : { mediaUrl: '', imageUrl: '' };
   return { id: p.id, categoryId: p.albumId, subcategoryId: p.subcategoryId, title: p.title, caption: p.caption, altText: p.altText, displayOrder: p.displayOrder, published: p.visibility === 'PUBLIC', uploadedAt: p.createdAt, updatedAt: p.updatedAt,
-    type: p.type, mediaUrl: delivery.mediaUrl, imageUrl: delivery.imageUrl, thumbnailUrl: delivery.thumbnailUrl, srcSet: delivery.srcSet, fileSizeBytes: p.file?.sizeBytes, width: p.width ?? undefined, height: p.height ?? undefined, aspect: p.aspect };
+    type: p.type, mediaUrl: delivery.mediaUrl, imageUrl: delivery.imageUrl, thumbnailUrl: delivery.thumbnailUrl, viewerUrl: delivery.viewerUrl, srcSet: delivery.srcSet, fileSizeBytes: p.file?.sizeBytes, width: p.width ?? undefined, height: p.height ?? undefined, aspect: p.aspect };
 }
 export async function categories(query: unknown, admin: boolean) {
   const page = paginationQuerySchema.parse(query);
