@@ -25,7 +25,7 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { hidesAcademicBackground, isApplicationFeeExempt, isSchoolStudent, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE } from '../../domain/membershipFee';
+import { hidesAcademicBackground, isApplicationFeeExempt, isSchoolStudent, PROFESSIONAL_TYPES } from '../../domain/membershipFee';
 import { DISCIPLINARY_AWARD_OPTIONS } from '../../domain/awardNomination';
 import CheckboxDropdown from '../../components/common/CheckboxDropdown';
 import Button from '../../components/common/Button';
@@ -44,26 +44,6 @@ import { formatBytes } from '../../utils/formatBytes';
 import { useAuth } from '../../context/AuthContext';
 import { useOtpFlow } from '../../hooks/useOtpFlow';
 
-const professionalTypes = [
-  'Research Scholar / Scientist',
-  'Psychiatrist',
-  'Psychologist',
-  'Counselor',
-  'Professor',
-  'Therapist',
-  'Practitioner in AYUSH',
-  'Social Worker',
-  'Doctoral Candidate',
-  'Student',
-  SCHOOL_STUDENT_TYPE,
-  STEM_COLLEGE_STUDENT_TYPE,
-  'Academic Researcher',
-  'Mental Health Professional',
-  'Public Servant',
-  'Physical Education',
-  'Others',
-];
-
 // The address is asked for once: a one-time code is emailed to it and the
 // account is not created until that code comes back, so a typo cannot slip
 // through unnoticed the way it could when registration completed immediately.
@@ -74,7 +54,7 @@ const registerFields = z.object({
   lastName: z.string().trim().min(1, 'Please enter your last name').max(59),
   email: z.string().email('Enter a valid email address'),
   phone: z.string().trim().min(7, 'Enter a valid phone number').max(40, 'Phone number must be 40 characters or fewer'),
-  professionalType: z.string().min(1, 'Select your professional type'),
+  professionalType: z.string().min(1, 'Select your professional type').refine((value) => (PROFESSIONAL_TYPES as readonly string[]).includes(value), 'Select your professional type.'),
   institution: z.string().trim().max(200),
   communicationAddress: z.string().trim().max(1000),
   credentials: z.string().trim().max(5000),
@@ -615,7 +595,7 @@ export default function RegisterPage() {
                         })}
                       >
                         <option value="">Select your role...</option>
-                        {professionalTypes.map((t) => (
+                        {PROFESSIONAL_TYPES.map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>

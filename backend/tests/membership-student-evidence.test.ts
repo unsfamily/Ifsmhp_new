@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { legacyMembershipPolicy, hidesAcademicBackground, isApplicationFeeExempt, isCvOptional, isSchoolStudent, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE } from '../domain/membership';
-import { evidenceKinds } from '../services/membership-policy.service';
+import { legacyMembershipPolicy, hidesAcademicBackground, isApplicationFeeExempt, isCvOptional, isRetiredProfessionalType, isSchoolStudent, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE } from '../domain/membership';
+import { approvalProblems, evidenceKinds } from '../services/membership-policy.service';
 
 const required = { ...legacyMembershipPolicy, requireProfile: true, requireCredential: true };
 
@@ -22,5 +22,22 @@ describe('student registration evidence', () => {
     expect(hidesAcademicBackground(SCHOOL_STUDENT_TYPE)).toBe(true);
     expect(hidesAcademicBackground(STEM_COLLEGE_STUDENT_TYPE)).toBe(false);
     expect(hidesAcademicBackground('Psychologist')).toBe(false);
+  });
+
+  it('treats only the retired Others category as ineligible for approval', () => {
+    expect(isRetiredProfessionalType('Others')).toBe(true);
+    expect(isRetiredProfessionalType(' others ')).toBe(true);
+    expect(isRetiredProfessionalType('Other Mental Health Professional')).toBe(false);
+    const application = {
+      archivedAt: null,
+      policySnapshot: null,
+      profile: { professionalType: 'Psychologist', credentials: [] },
+      referrals: [],
+      referenceLetters: [],
+    };
+    expect(approvalProblems({ ...application, profile: { professionalType: 'Others', credentials: [] } } as never)).toEqual([
+      'The professional type Others is no longer accepted, so this application cannot be approved.',
+    ]);
+    expect(approvalProblems(application as never)).toEqual([]);
   });
 });

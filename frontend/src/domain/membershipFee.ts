@@ -2,6 +2,27 @@
 export const APPLICATION_FEE_EXEMPT_TYPE = 'Student';
 export const SCHOOL_STUDENT_TYPE = 'School Student';
 export const STEM_COLLEGE_STUDENT_TYPE = 'STEM Student (joining college)';
+/** Retired registration category. Do not offer it in the professional-type list. */
+export const RETIRED_PROFESSIONAL_TYPE = 'Others';
+export const isRetiredProfessionalType = (professionalType: string) => professionalType.trim().toLowerCase() === RETIRED_PROFESSIONAL_TYPE.toLowerCase();
+export const PROFESSIONAL_TYPES = [
+  'Research Scholar / Scientist',
+  'Psychiatrist',
+  'Psychologist',
+  'Counselor',
+  'Professor',
+  'Therapist',
+  'Practitioner in AYUSH',
+  'Social Worker',
+  'Doctoral Candidate',
+  'Student',
+  SCHOOL_STUDENT_TYPE,
+  STEM_COLLEGE_STUDENT_TYPE,
+  'Academic Researcher',
+  'Mental Health Professional',
+  'Public Servant',
+  'Physical Education',
+] as const;
 const FEE_EXEMPT_TYPES = new Set([APPLICATION_FEE_EXEMPT_TYPE, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE]);
 export const isApplicationFeeExempt = (professionalType: string) => FEE_EXEMPT_TYPES.has(professionalType.trim());
 export const isSchoolStudent = (professionalType: string) => professionalType.trim() === SCHOOL_STUDENT_TYPE;
