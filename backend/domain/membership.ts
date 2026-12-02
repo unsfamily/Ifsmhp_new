@@ -84,4 +84,10 @@ export const hidesAcademicBackground = (professionalType: string) => {
 };
 /** CV is optional for students, including school students and STEM students who are joining college. */
 export const isCvOptional = (professionalType: string) => FEE_EXEMPT_TYPES.has(professionalType.trim());
+/**
+ * College representatives register Student members in bulk, so that category is
+ * created when the form is submitted. School Student and STEM Student (joining
+ * college) still confirm the email address. Signing in later still requires a code.
+ */
+export const skipsRegistrationEmailOtp = (professionalType: string) => professionalType.trim() === APPLICATION_FEE_EXEMPT_TYPE;
 export interface MembershipPolicySnapshot { revision: number; values: MembershipPolicy }

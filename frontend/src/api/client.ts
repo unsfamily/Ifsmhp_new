@@ -213,6 +213,37 @@ function tryMockFallback(error: AxiosError): AxiosResponse | null {
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const resendAfterAt = new Date(Date.now() + 30 * 1000).toISOString();
 
+    // Keep this equal to skipsRegistrationEmailOtp in domain/membershipFee.ts.
+    // This module is loaded by the session test without the rest of the app.
+    if (purpose === 'REGISTER' && String(parsedBody.professionalType ?? '').trim() === 'Student') {
+      const user: MockSessionUser = {
+        id: `mock-applicant-${Math.random().toString(36).slice(2, 8)}`,
+        email,
+        fullName: typeof parsedBody.fullName === 'string' ? parsedBody.fullName : 'Student Applicant',
+        role: 'APPLICANT',
+        status: 'PENDING',
+        memberId: null,
+        professionalType: 'Student',
+      };
+      const token = `mock-applicant-${Math.random().toString(36).slice(2, 10)}`;
+      writeMockUser(user);
+      writeDraftRegistration(null);
+      return buildMockResponse(config, 201, {
+        success: true,
+        data: {
+          verificationRequired: false,
+          email,
+          accessToken: token,
+          expiresIn: 900,
+          user,
+          applicationId: `mock-application-${Math.random().toString(36).slice(2, 8)}`,
+          applicationCode: 'IFSMHP-APP-STUDENT',
+          status: 'PENDING',
+        },
+        message: 'Application submitted successfully (mock backend).',
+      });
+    }
+
     if (purpose === 'REGISTER') {
       writeDraftRegistration({
         email,

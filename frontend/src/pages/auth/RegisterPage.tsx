@@ -25,7 +25,7 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { hidesAcademicBackground, isApplicationFeeExempt, isSchoolStudent, PROFESSIONAL_TYPES } from '../../domain/membershipFee';
+import { hidesAcademicBackground, isApplicationFeeExempt, isSchoolStudent, PROFESSIONAL_TYPES, skipsRegistrationEmailOtp } from '../../domain/membershipFee';
 import { DISCIPLINARY_AWARD_OPTIONS } from '../../domain/awardNomination';
 import CheckboxDropdown from '../../components/common/CheckboxDropdown';
 import Button from '../../components/common/Button';
@@ -34,6 +34,7 @@ import OtpCodeStep from '../../components/auth/OtpCodeStep';
 import logoImg from '../../assets/images/logo.webp';
 import {
   removeRegistrationDocument,
+  isDirectRegistration,
   requestOtp,
   uploadRegistrationDocument,
   type RegistrationDocumentKind,
@@ -44,9 +45,9 @@ import { formatBytes } from '../../utils/formatBytes';
 import { useAuth } from '../../context/AuthContext';
 import { useOtpFlow } from '../../hooks/useOtpFlow';
 
-// The address is asked for once: a one-time code is emailed to it and the
-// account is not created until that code comes back, so a typo cannot slip
-// through unnoticed the way it could when registration completed immediately.
+// Other professional types confirm the address with a one-time code before the
+// account is created. Student applications are filed by a college representative
+// and are created when the form is submitted.
 const commemorativeAwardLabels = DISCIPLINARY_AWARD_OPTIONS.map(([, label]) => label);
 const commemorativeAwardEnum = z.enum(commemorativeAwardLabels as unknown as [string, ...string[]], { errorMap: () => ({ message: 'Select a commemorative award.' }) });
 const registerFields = z.object({
@@ -388,9 +389,16 @@ export default function RegisterPage() {
       return;
     }
     try {
-      // Only enters the code step once the backend confirms a code was really
-      // sent; a delivery failure throws and is surfaced below.
-      otp.begin(await requestOtp(payloadFrom(data)));
+      // Student applications are created by this request. Every other type
+      // enters the code step only after the backend confirms a code was sent.
+      const result = await requestOtp(payloadFrom(data));
+      if (isDirectRegistration(result)) {
+        await refreshUser().catch(() => undefined);
+        setSubmitted(true);
+        navigate('/application', { replace: true });
+        return;
+      }
+      otp.begin(result);
     } catch (error) {
       const normalized = normalizeError(error);
       setErrorMsg([normalized.message, ...Object.values(normalized.fieldErrors)].join(' '));
@@ -621,7 +629,7 @@ export default function RegisterPage() {
                       icon={<Mail className="h-4.5 w-4.5" />}
                       required
                       error={errors.email?.message}
-                      hint="We'll send a 6-digit code here to verify your address."
+                      hint={skipsRegistrationEmailOtp(professionalType) ? 'No email code is required for a Student application.' : "We'll send a 6-digit code here to verify your address."}
                       {...register('email')}
                     />
                     <TextInput

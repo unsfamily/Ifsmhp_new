@@ -1,8 +1,8 @@
-import { referralSchema, fileClaimSchema, waiverReason, paymentReference, hidesAcademicBackground, isRetiredProfessionalType, isSchoolStudent } from '../domain/membership';
+import { referralSchema, fileClaimSchema, waiverReason, paymentReference, hidesAcademicBackground, isRetiredProfessionalType, isSchoolStudent, skipsRegistrationEmailOtp } from '../domain/membership';
 import { COMMEMORATIVE_AWARD_LABELS } from '../domain/award-nomination';
 import { securityAudit } from '../services/audit.service';
 import { sendFailure } from '../utils/apiResponse';
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validate';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -106,7 +106,18 @@ const authLimiter = (options: { max: number; windowMs: number }) => rateLimit({ 
   sendFailure(res, 429, 'Too many requests, please try again later.');
 } });
 const otpRequestLimiter = authLimiter({ max: 20, windowMs: 15 * 60 * 1000 });
+// A college representative files many Student applications from one network, and
+// those requests do not send a code. Keep login and every other registration on
+// the tighter cap above.
+const studentRegistrationLimiter = authLimiter({ max: 120, windowMs: 15 * 60 * 1000 });
 const otpVerifyLimiter = authLimiter({ max: 30, windowMs: 15 * 60 * 1000 });
+
+function limitOtpRequest(req: Request, res: Response, next: NextFunction) {
+  const body = req.body as { purpose?: unknown; professionalType?: unknown };
+  const studentRegistration = body?.purpose === 'REGISTER' && typeof body.professionalType === 'string' && skipsRegistrationEmailOtp(body.professionalType);
+  const limiter = studentRegistration ? studentRegistrationLimiter : otpRequestLimiter;
+  return limiter(req, res, next);
+}
 
 const forgotSchema = z.object({ email: z.string().email() }).strict();
 const resetSchema = z.object({
@@ -124,17 +135,30 @@ router.post(
   })
 );
 
-/** First send. REGISTER carries the full application, validated before any email goes out. */
+/** First send. REGISTER carries the full application, validated before any email goes out. Student applications are created here; every other type receives a code. */
 router.post(
   '/otp/request',
-  otpRequestLimiter,
+  limitOtpRequest,
   validate({ body: otpRequestSchema }),
   asyncHandler(async (req, res) => {
-    const data =
-      req.body.purpose === 'REGISTER'
-        ? await authService.requestRegistrationOtp(req.body, req)
-        : await authService.requestLoginOtp(req.body.email, req);
-    sendSuccess(res, data, 'Verification code sent');
+    if (req.body.purpose !== 'REGISTER') {
+      const data = await authService.requestLoginOtp(req.body.email, req);
+      sendSuccess(res, data, 'Verification code sent');
+      return;
+    }
+    const data = await authService.requestRegistrationOtp(req.body, req, res);
+    switch (data.verificationRequired) {
+      case false:
+        sendSuccess(res, data, 'Application submitted successfully', 201);
+        return;
+      case true:
+        sendSuccess(res, data, 'Verification code sent');
+        return;
+      default: {
+        const unexpected: never = data;
+        throw unexpected;
+      }
+    }
   })
 );
 

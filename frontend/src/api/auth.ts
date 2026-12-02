@@ -65,6 +65,8 @@ export interface RegistrationDocumentUpload {
 export type OtpPurpose = 'REGISTER' | 'LOGIN';
 
 export interface OtpRequestResult {
+  /** Present on registration. Login responses omit it. */
+  verificationRequired?: true;
   email: string;
   /** ISO timestamp after which the code stops working. */
   expiresAt: string;
@@ -84,6 +86,24 @@ export interface OtpRequestResult {
   demoCodeHint?: string;
 }
 
+/** Student registration creates the account in the request. No code is sent. */
+export interface DirectRegistrationResult {
+  verificationRequired: false;
+  email: string;
+  accessToken: string;
+  expiresIn: number;
+  user: SessionUser;
+  applicationId: string;
+  applicationCode: string;
+  status: string;
+}
+
+export function isDirectRegistration(
+  result: OtpRequestResult | DirectRegistrationResult,
+): result is DirectRegistrationResult {
+  return result.verificationRequired === false;
+}
+
 /** Password sign-in. Retained for administrators only. */
 export async function login(payload: { email: string; password: string; remember?: boolean }) {
   const generation = getSessionGeneration();
@@ -101,11 +121,19 @@ export async function login(payload: { email: string; password: string; remember
  * sent up front so it can be validated before any email goes out, and held
  * server-side until the code is confirmed.
  */
+export async function requestOtp(input: { purpose: 'LOGIN'; email: string }): Promise<OtpRequestResult>;
+export async function requestOtp(input: RegisterPayload & { purpose: 'REGISTER' }): Promise<OtpRequestResult | DirectRegistrationResult>;
 export async function requestOtp(
   input: { purpose: 'LOGIN'; email: string } | (RegisterPayload & { purpose: 'REGISTER' }),
 ) {
-  const response = await apiClient.post<Envelope<OtpRequestResult>>('/auth/otp/request', input);
-  return response.data.data;
+  const generation = getSessionGeneration();
+  const response = await apiClient.post<Envelope<OtpRequestResult | DirectRegistrationResult>>('/auth/otp/request', input);
+  const data = response.data.data;
+  if (isDirectRegistration(data)) {
+    if (generation !== getSessionGeneration()) throw new Error('The session changed. Please sign in again.');
+    setAccessToken(data.accessToken);
+  }
+  return data;
 }
 
 export async function uploadRegistrationDocument(file: File) {
