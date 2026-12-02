@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legacyMembershipPolicy, hidesAcademicBackground, isApplicationFeeExempt, isCvOptional, isRetiredProfessionalType, isSchoolStudent, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE } from '../domain/membership';
+import { legacyMembershipPolicy, hidesAcademicBackground, isApplicationFeeExempt, isCvOptional, isRetiredProfessionalType, isSchoolStudent, SCHOOL_STUDENT_TYPE, skipsRegistrationEmailOtp, STEM_COLLEGE_STUDENT_TYPE } from '../domain/membership';
 import { approvalProblems, evidenceKinds } from '../services/membership-policy.service';
 
 const required = { ...legacyMembershipPolicy, requireProfile: true, requireCredential: true };
@@ -22,6 +22,11 @@ describe('student registration evidence', () => {
     expect(hidesAcademicBackground(SCHOOL_STUDENT_TYPE)).toBe(true);
     expect(hidesAcademicBackground(STEM_COLLEGE_STUDENT_TYPE)).toBe(false);
     expect(hidesAcademicBackground('Psychologist')).toBe(false);
+    expect(skipsRegistrationEmailOtp('Student')).toBe(true);
+    expect(skipsRegistrationEmailOtp(' Student ')).toBe(true);
+    expect(skipsRegistrationEmailOtp(SCHOOL_STUDENT_TYPE)).toBe(false);
+    expect(skipsRegistrationEmailOtp(STEM_COLLEGE_STUDENT_TYPE)).toBe(false);
+    expect(skipsRegistrationEmailOtp('Psychologist')).toBe(false);
   });
 
   it('treats only the retired Others category as ineligible for approval', () => {

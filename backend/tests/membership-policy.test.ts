@@ -11,7 +11,7 @@ import { env } from '../config';
 import { createApp } from '../app';
 import { sha256, signAccessToken } from '../utils/security';
 import { registerApplicant } from '../services/auth.service';
-import { legacyMembershipPolicy, type MembershipPolicy } from '../domain/membership';
+import { legacyMembershipPolicy, SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE, type MembershipPolicy } from '../domain/membership';
 import { COMMEMORATIVE_AWARD_LABELS } from '../domain/award-nomination';
 import { currentMembershipPolicy, runMembershipJobs, anniversary } from '../services/membership-policy.service';
 import { readXlsxEntries } from '../utils/excel-sheet';
@@ -179,8 +179,39 @@ describe('Membership settings, registration and review', () => {
     const good = { ...input([{ kind: 'PHOTO', ...await upload('png') }]), paymentReference: 'UPI1234567890', paymentScreenshot: await upload('png') };
     expect((await request(app).post(api + '/auth/otp/request').send({ ...good, purpose: 'REGISTER', policyRevision: snap.revision })).status).toBe(200);
     expect((await request(app).post(api + '/auth/otp/request').send({ ...input([{ kind: 'CV', fileId: 'missing', claimToken: 'x'.repeat(30) }]), purpose: 'REGISTER' })).status).toBe(422);
-    expect((await request(app).post(api + '/auth/otp/request').send({ ...input([{ kind: 'PHOTO', ...await upload('png') }]), purpose: 'REGISTER', professionalType: 'Student', policyRevision: snap.revision })).status).toBe(200);
+    expect((await request(app).post(api + '/auth/otp/request').send({ ...input([{ kind: 'PHOTO', ...await upload('png') }]), purpose: 'REGISTER', professionalType: 'Student', policyRevision: snap.revision })).status).toBe(201);
     expect((await request(app).post(api + '/auth/otp/request').send({ ...input(), purpose: 'REGISTER', policyRevision: snap.revision })).status).toBe(422);
+  });
+  it('creates a Student application without an email code and still codes every other category', async () => {
+    const snap = await policy({ requireProfile: false, requireCredential: false, applicationFeeEnabled: false });
+    const student = { ...input([{ kind: 'PHOTO', ...await upload('png') }], 'Student'), purpose: 'REGISTER' as const, policyRevision: snap.revision };
+    const created = await request(app).post(api + '/auth/otp/request').send(student);
+    expect(created.status).toBe(201);
+    expect(created.body.data.verificationRequired).toBe(false);
+    expect(created.body.data.user.role).toBe('APPLICANT');
+    expect(created.body.data.accessToken).toEqual(expect.any(String));
+    expect(created.headers['set-cookie']?.join(';')).toContain('refreshToken');
+    expect(await prisma.user.count({ where: { email: student.email } })).toBe(1);
+    expect(await prisma.emailOtp.count({ where: { email: student.email } })).toBe(0);
+    expect(codes.has(student.email)).toBe(false);
+    expect((await request(app).post(api + '/auth/otp/request').send(student)).status).toBe(409);
+    const missingPhoto = { ...input([], 'Student'), purpose: 'REGISTER' as const, policyRevision: snap.revision };
+    expect((await request(app).post(api + '/auth/otp/request').send(missingPhoto)).status).toBe(422);
+    expect(await prisma.user.count({ where: { email: missingPhoto.email } })).toBe(0);
+    const login = await request(app).post(api + '/auth/otp/request').send({ purpose: 'LOGIN', email: student.email });
+    expect(login.status).toBe(200);
+    expect(login.body.data.verificationRequired).toBeUndefined();
+    expect(codes.has(student.email)).toBe(true);
+    for (const professionalType of [SCHOOL_STUDENT_TYPE, STEM_COLLEGE_STUDENT_TYPE, 'Psychologist']) {
+      const body = { ...input([{ kind: 'PHOTO', ...await upload('png') }], professionalType), purpose: 'REGISTER' as const, policyRevision: snap.revision };
+      const coded = await request(app).post(api + '/auth/otp/request').send(body);
+      expect(coded.status).toBe(200);
+      expect(coded.body.data.verificationRequired).toBe(true);
+      expect(coded.body.data.accessToken).toBeUndefined();
+      expect(await prisma.emailOtp.count({ where: { email: body.email } })).toBe(1);
+      expect(await prisma.user.count({ where: { email: body.email } })).toBe(0);
+      expect(codes.has(body.email)).toBe(true);
+    }
   });
   it('rejects missing and duplicate referrals, missing letters, and forged policy snapshots', async () => {
     await policy({ requireProfile: false, requireCredential: false, referralCount: 2, referenceLetterCount: 1 });

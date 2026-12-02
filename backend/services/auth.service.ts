@@ -2,7 +2,7 @@ import { promises as fsp } from 'node:fs';
 import { currentMembershipPolicy, policyFor, validateMembershipEvidence, createCharge, assertRegistrationPayment, recordRegistrationPayment } from './membership-policy.service';
 import { copyStoredImageAsAvatar } from './avatar-storage.service';
 import { assertSafePath } from '../utils/fileStorage';
-import { isApplicationFeeExempt, isRetiredProfessionalType, isSchoolStudent, policySnapshotValues } from '../domain/membership';
+import { isApplicationFeeExempt, isRetiredProfessionalType, isSchoolStudent, policySnapshotValues, skipsRegistrationEmailOtp } from '../domain/membership';
 import type { MembershipPolicySnapshot } from '../domain/membership';
 import { notifyAdmins } from './admin-notifications.service';
 import { newAdminPassword } from '../domain/admin-profile';
@@ -156,6 +156,7 @@ async function issueSession(
   res: Response,
   remember = false,
   expectedPasswordHash?: string,
+  channel?: 'OTP' | 'PASSWORD' | 'REGISTRATION',
 ) {
   const refreshToken = randomToken(48);
   const expiresAt = addDays(new Date(), remember ? 30 : env.REFRESH_TOKEN_TTL_DAYS);
@@ -173,7 +174,7 @@ async function issueSession(
     },
   });
   await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-  await writeAudit({ actorId: user.id, action: 'LoginSucceeded', entity: `User ${user.id}`, metadata: { channel: req.path.includes('otp') ? 'OTP' : 'PASSWORD' } }, tx);
+  await writeAudit({ actorId: user.id, action: 'LoginSucceeded', entity: `User ${user.id}`, metadata: { channel: channel ?? (req.path.includes('otp') ? 'OTP' : 'PASSWORD') } }, tx);
   return session;
   });
 
@@ -357,14 +358,35 @@ export async function login(input: LoginInput, req: Request, res: Response) {
   return issueSession(user, req, res, input.remember, user.passwordHash);
 }
 
+export type RegistrationStart =
+  | {
+      verificationRequired: true;
+      email: string;
+      expiresAt: Date;
+      resendAfterSeconds: number;
+      resendAfterAt: Date;
+    }
+  | {
+      verificationRequired: false;
+      email: string;
+      user: ReturnType<typeof publicUser>;
+      accessToken: string;
+      expiresIn: number;
+      applicationId: string;
+      applicationCode: string;
+      status: string;
+    };
+
 /**
- * Step 1 of registration — validate the draft and email a code.
+ * Step 1 of registration.
  *
- * No User row is created here. The submitted details are parked on the OTP
- * record until the address is proven, so an unverified signup cannot occupy an
- * email address that someone else may legitimately own.
+ * Student applications are created immediately: a college representative files
+ * them and cannot collect a code from every student inbox. Every other
+ * professional type still parks the draft on an emailed code, so an unverified
+ * signup cannot occupy an address someone else may own. Signing in later still
+ * requires a code for every role, including Student.
  */
-export async function requestRegistrationOtp(input: RegisterInput, req: Request) {
+export async function requestRegistrationOtp(input: RegisterInput, req: Request, res: Response): Promise<RegistrationStart> {
   const email = normalizeEmail(input.email);
 
   // Only a live account blocks the address. A soft-deleted one must not hold it
@@ -381,13 +403,31 @@ export async function requestRegistrationOtp(input: RegisterInput, req: Request)
   await validateMembershipEvidence(input, snapshot.values);
   await assertRegistrationPayment(input, snapshot.values);
 
+  if (skipsRegistrationEmailOtp(input.professionalType)) {
+    const registration = await registerApplicant({ ...input, email, membershipPolicy: snapshot }, req);
+    await prisma.emailOtp.deleteMany({ where: { email, purpose: 'REGISTER' } });
+    const user = await prisma.user.findUnique({
+      where: { id: registration.user.id },
+      include: { memberProfile: true, membershipApplication: true },
+    });
+    const session = await issueSession(user!, req, res, false, undefined, 'REGISTRATION');
+    return {
+      verificationRequired: false,
+      email,
+      ...session,
+      applicationId: registration.applicationId,
+      applicationCode: registration.applicationCode,
+      status: registration.status,
+    };
+  }
+
   const { expiresAt, resendAfterSeconds, resendAfterAt } = await otpService.requestOtp(
     email,
     'REGISTER',
     { payload: jsonPayload({ ...input, email, membershipPolicy: snapshot }), ipAddress: req.ip },
   );
 
-  return { email, expiresAt, resendAfterSeconds, resendAfterAt };
+  return { verificationRequired: true, email, expiresAt, resendAfterSeconds, resendAfterAt };
 }
 
 /**
