@@ -1,5 +1,4 @@
 import axios, { AxiosError, AxiosHeaders, type AxiosRequestConfig, type AxiosResponse } from 'axios';
-import { skipsRegistrationEmailOtp } from '../domain/membershipFee';
 
 /** Failure envelope returned by the API (spec §40). */
 export interface ApiFailure {
@@ -214,7 +213,9 @@ function tryMockFallback(error: AxiosError): AxiosResponse | null {
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const resendAfterAt = new Date(Date.now() + 30 * 1000).toISOString();
 
-    if (purpose === 'REGISTER' && skipsRegistrationEmailOtp(String(parsedBody.professionalType ?? ''))) {
+    // Keep this equal to skipsRegistrationEmailOtp in domain/membershipFee.ts.
+    // This module is loaded by the session test without the rest of the app.
+    if (purpose === 'REGISTER' && String(parsedBody.professionalType ?? '').trim() === 'Student') {
       const user: MockSessionUser = {
         id: `mock-applicant-${Math.random().toString(36).slice(2, 8)}`,
         email,
