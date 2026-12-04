@@ -123,6 +123,4 @@ export const publicApi = {
   }) => (await apiClient.post<Envelope<{ received: true }>>(`/public/awards/${encodeURIComponent(slug)}/registrations`, payload)).data,
   nominateAward: async (slug: string, payload: Record<string, unknown>) =>
     (await apiClient.post<Envelope<{ received: true; acknowledgementSent: boolean }>>(`/public/awards/${encodeURIComponent(slug)}/nominations`, payload)).data,
-  awardNominationAvailability: async (slug: string, signal?: AbortSignal) =>
-    (await apiClient.get<Envelope<{ seats: Array<{ awardCode: string; division: string | null; used: number; limit: number; closed: boolean }> }>>(`/public/awards/${encodeURIComponent(slug)}/nomination-availability`, { signal })).data.data.seats,
 };

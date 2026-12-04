@@ -43,7 +43,7 @@ const registerFields = z.object({
   institution: z.string().trim().max(200),
   credentials: z.string().trim().max(5000),
   education: z.string().trim().max(5000).optional(),
-  researchInterests: z.array(z.enum(COMMEMORATIVE_AWARD_LABELS, { errorMap: () => ({ message: 'Select a commemorative award.' }) })).min(1, 'Select at least one commemorative award.').max(2, 'You can choose only two.').refine((items) => new Set(items).size === items.length, 'Select each award only once.'),
+  researchInterests: z.array(z.enum(COMMEMORATIVE_AWARD_LABELS, { errorMap: () => ({ message: 'Select a commemorative award.' }) })).min(1, 'Select at least one commemorative award.').refine((items) => new Set(items).size === items.length, 'Select each award only once.'),
   country: z.string().max(120).optional(),
   phone: z.string().max(40).optional(),
   documents: z.array(z.object({
