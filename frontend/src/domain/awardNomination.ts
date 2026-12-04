@@ -30,22 +30,6 @@ export const DISCIPLINARY_AWARD_OPTIONS = [
   ['VIDYARTHI', 'Ganesh Shankar Vidyarthi Award — Journalism & Media'],
   ['RADHAKRISHNAN', 'Dr. Sarvepalli Radhakrishnan Award — Education'],
   ['KRISHNA_IYER', 'Justice V. R. Krishna Iyer Award — Law & Constitutional Studies'],
-  ['SN_BOSE', 'S. N. Bose Award — Mathematics'],
-  ['JC_BOSE', 'J. C. Bose Award — Life Sciences & Biology'],
-  ['KALAM_AEROSPACE', 'A. P. J. Abdul Kalam Award — Aerospace & Space Sciences'],
-  ['SARABHAI_SPACE', 'Vikram Sarabhai Award — Space Science, Technology & Applications'],
-  ['BHABHA_NUCLEAR', 'Homi Jehangir Bhabha Award — Nuclear Science & Technology'],
-  ['RAMACHANDRAN', 'G. N. Ramachandran Award — Biotechnology & Molecular Sciences'],
-  ['KURIEN', 'Verghese Kurien Award — Dairy Science, Animal Husbandry & Rural Development'],
-  ['BC_ROY', 'B. C. Roy Award — Medical Sciences & Healthcare'],
-  ['SUSHRUTA', 'Sushruta Award — Surgery & Clinical Innovation'],
-  ['CHARAKA', 'Charaka Award — Traditional Medicine, Integrative & Holistic Health'],
-  ['FREUD', 'Sigmund Freud Award — Mental Health & Psychological Sciences'],
-  ['JUNG', 'Carl Jung Award — Analytical Psychology, Consciousness & Human Development'],
-  ['AMARTYA_SEN_SOCIOLOGY', 'Amartya Sen Award — Sociology & Anthropology'],
-  ['INDIRA_GANDHI', 'Indira Gandhi Award — Public Policy, Governance & Social Leadership'],
-  ['CHANDRASEKHAR', 'K. Subrahmanyan Chandrasekhar Award — Physics'],
-  ['SATYAJIT_RAY', 'Satyajit Ray Award — Media, Communication & Knowledge Society'],
 ] as const;
 
 export const MEDAL_OPTIONS = [

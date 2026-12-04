@@ -168,7 +168,7 @@ export default function AwardNominationPage() {
                     return next;
                   });
                 }}>
-                  <option value="">Select an award</option>
+                  <option value="">Select one of the 25 awards</option>
                   {DISCIPLINARY_AWARD_OPTIONS.map(([code, label]) => (
                     <option key={code} value={code}>{label}</option>
                   ))}
