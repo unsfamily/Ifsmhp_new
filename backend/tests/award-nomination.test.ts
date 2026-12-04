@@ -339,9 +339,9 @@ describe('award nomination', () => {
     expect(availability.headers['cache-control']).toBe('no-store');
     expect(JSON.stringify(availability.body)).not.toContain(prefix);
     const seats = availability.body.data.seats as Array<{ awardCode: string; division: string | null; used: number; limit: number; closed: boolean }>;
-    expect(seats).toHaveLength(78);
+    expect(seats).toHaveLength(99);
     expect(seats.every((seat) => seat.limit === 1)).toBe(true);
-    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(75);
+    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(96);
     expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'DISTINGUISHED_FELLOWS')).toMatchObject({ closed: true, used: 2, limit: 1 });
     expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'EXCELLENCE')).toMatchObject({ closed: false, used: 0 });
     expect((await request(app).get('/api/v1/public/awards/other-ceremony/nomination-availability')).status).toBe(404);
