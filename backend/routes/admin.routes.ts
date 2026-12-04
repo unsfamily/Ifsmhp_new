@@ -126,7 +126,13 @@ router.post('/members/:id/approve', requireVerifiedSession, validate({ params: i
 }));
 
 router.post('/members/:id/reject', validate({ params: idParams, body: noteBody.extend({ reason: z.string().min(10).max(4000) }) }), asyncHandler(async (req, res) => {
-  sendSuccess(res, await service.rejectMember(req.params.id!, req.user!.id, req.body.reason, req.body.reviewNotes), 'Application rejected');
+  const data = await service.rejectMember(req.params.id!, req.user!.id, req.body.reason, req.body.reviewNotes);
+  sendSuccess(res, data, data.emailSent ? 'Application rejected and the reason was emailed' : 'Application rejected');
+}));
+
+router.post('/members/:id/rejection-email', validate({ params: idParams }), asyncHandler(async (req, res) => {
+  const data = await service.sendRejectionNotice(req.params.id!, req.user!.id);
+  sendSuccess(res, data, data.emailSent ? 'Rejection notice sent' : 'Rejection notice could not be sent');
 }));
 
 router.get('/projects', validate({ query: projectListQuery }), asyncHandler(async (req, res) => {

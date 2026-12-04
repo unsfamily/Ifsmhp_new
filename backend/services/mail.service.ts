@@ -242,6 +242,59 @@ export async function sendApprovalEmail(
   }, `approval email for ${email} (${memberId})`);
 }
 
+/**
+ * Tells an applicant their application was not approved, and why.
+ *
+ * The reason is the text the administrator chose to share. Internal review
+ * notes are never included. Throws on a failed send so the caller can record
+ * the failure and offer another attempt.
+ */
+export async function sendRejectionEmail(
+  email: string,
+  fullName: string,
+  applicationCode: string,
+  reason: string,
+): Promise<void> {
+  const subject = `Your IFSMHP application ${applicationCode} was not approved`;
+  const safeName = escapeHtml(fullName);
+  const safeCode = escapeHtml(applicationCode);
+  const safeReason = escapeHtml(reason).replace(/\r\n|\r|\n/g, '<br>');
+
+  const text = [
+    `Dear ${fullName},`,
+    ``,
+    `Your IFSMHP membership application ${applicationCode} has been reviewed and was not approved.`,
+    ``,
+    `Reason:`,
+    reason,
+    ``,
+    `No Member ID has been issued, and this application cannot be used to sign in.`,
+    `If you have questions about this decision, contact IFSMHP.`,
+    ``,
+    `International Forum of Scientists and Mental Health Professionals`,
+  ].join('\n');
+
+  const html = `
+    <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#17251A">
+      <h1 style="font-size:18px;margin:0 0 16px">Your IFSMHP application was not approved</h1>
+      <p style="margin:0 0 16px;color:#405046">Dear ${safeName}, your membership application <strong>${safeCode}</strong> has been reviewed and was not approved.</p>
+      <div style="border:1px solid #d9e2dc;border-radius:8px;padding:16px;margin:0 0 20px">
+        <p style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#718078">Reason</p>
+        <p style="margin:0;white-space:pre-wrap">${safeReason}</p>
+      </div>
+      <p style="margin:0 0 8px;color:#405046">
+        No Member ID has been issued, and this application cannot be used to sign in.
+        If you have questions about this decision, contact IFSMHP.
+      </p>
+      <p style="margin:16px 0 0;color:#718078;font-size:13px">
+        International Forum of Scientists and Mental Health Professionals
+      </p>
+    </div>
+  `.trim();
+
+  await deliver({ to: email, subject, text, html }, `rejection email for ${email} (${applicationCode})`);
+}
+
 /** Sends the certificate on its own, for a member whose welcome message was already delivered. */
 export async function sendMembershipCertificateEmail(
   email: string,
