@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.setConfig({ testTimeout: 20000, hookTimeout: 20000 });
 const codes = vi.hoisted(() => new Map<string, string>());
-vi.mock('../services/mail.service', () => ({ sendOtpEmail: vi.fn(async (email: string, code: string) => { codes.set(email, code); }), sendApprovalEmail: vi.fn(async () => undefined), verifyTransport: vi.fn() }));
+vi.mock('../services/mail.service', () => ({ sendOtpEmail: vi.fn(async (email: string, code: string) => { codes.set(email, code); }), sendApprovalEmail: vi.fn(async () => undefined), sendRejectionEmail: vi.fn(async () => undefined), verifyTransport: vi.fn() }));
 import { prisma } from '../config/database';
 import { env } from '../config';
 import { createApp } from '../app';

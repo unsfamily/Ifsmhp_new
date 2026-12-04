@@ -43,6 +43,8 @@ export interface AdminMemberRow {
   approvedAt: string | null;
   approvalEmailSentAt: string | null;
   approvalEmailError: string | null;
+  rejectionEmailSentAt: string | null;
+  rejectionEmailError: string | null;
   priority: ApplicationPriority;
   applicationId?: string;
   /** Days the application has been waiting, computed server-side. */
@@ -51,6 +53,16 @@ export interface AdminMemberRow {
   highestDegree: string | null;
   /** True when membership approval is blocked until the application fee is paid or waived. */
   applicationFeeOutstanding?: boolean;
+}
+
+export interface EmailDeliveryResult {
+  emailSent: boolean;
+  emailError?: string;
+}
+
+export interface RejectResult extends EmailDeliveryResult {
+  status: string;
+  reason: string | null;
 }
 
 export interface ApproveResult {
@@ -123,6 +135,9 @@ export interface AdminMemberDetail {
   approvalEmailSentAt: string | null;
   approvalEmailError: string | null;
   approvalEmailAttempts: number;
+  rejectionEmailSentAt: string | null;
+  rejectionEmailError: string | null;
+  rejectionEmailAttempts: number;
   slaDays: number;
   statusHistory: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: string }[];
   memberId: string | null;
@@ -353,7 +368,11 @@ export const adminApi = {
   /** Emails the membership certificate. Allowed after the one-time welcome message has already gone out. */
   emailMembershipCertificate: (id: string) =>
     post(`/admin/members/${id}/certificate-email`) as Promise<{ emailSent: boolean; emailError?: string }>,
-  rejectMember: (id: string, reason: string) => post(`/admin/members/${id}/reject`, { reason }),
+  rejectMember: (id: string, reason: string) =>
+    post(`/admin/members/${id}/reject`, { reason }) as Promise<RejectResult>,
+  /** Sends the stored rejection reason. Used for a failed send and for applications rejected before notices were emailed. */
+  sendRejectionEmail: (id: string) =>
+    post(`/admin/members/${id}/rejection-email`) as Promise<EmailDeliveryResult>,
   projects: (params?: Record<string, unknown>) => get('/admin/projects', params) as Promise<AdminProjectsResult>,
   project: (id: string) => get(`/admin/projects/${id}`) as Promise<AdminProjectDetail>,
   /** Any move in the state machine. Takes the raw enum value, not the display label. */

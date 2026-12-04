@@ -4,6 +4,7 @@ import type { Request } from 'express';
 // Mail is stubbed so no message leaves the machine; `failNextSend` stands in for
 // a transport that is down.
 const sentApprovals: Array<{ email: string; memberId: string; certificate?: { membership: { pdf: Uint8Array }; admission: { pdf: Uint8Array } } }> = [];
+const sentRejections: Array<{ email: string; applicationCode: string; reason: string }> = [];
 let failNextSend: Error | null = null;
 vi.mock('../services/mail.service', () => ({
   sendOtpEmail: vi.fn(async () => undefined),
@@ -17,6 +18,14 @@ vi.mock('../services/mail.service', () => ({
     }
     sentApprovals.push({ email, memberId, certificate });
   }),
+  sendRejectionEmail: vi.fn(async (email: string, _fullName: string, applicationCode: string, reason: string) => {
+    if (failNextSend) {
+      const err = failNextSend;
+      failNextSend = null;
+      throw err;
+    }
+    sentRejections.push({ email, applicationCode, reason });
+  }),
 }));
 
 import { prisma } from '../config/database';
@@ -27,6 +36,7 @@ import {
   approveMember,
   rejectMember,
   resendApprovalEmail,
+  sendRejectionNotice,
 } from '../services/platform.service';
 
 /**
@@ -95,6 +105,7 @@ async function wipe() {
 
 beforeEach(() => {
   sentApprovals.length = 0;
+  sentRejections.length = 0;
   failNextSend = null;
 });
 
@@ -227,7 +238,7 @@ describe('admin decisions', () => {
   it('rejects: records the reason and blocks the account', async () => {
     const { user, application } = await makeApplicant({ key: 'f', professionalType: 'Clinician' });
 
-    await rejectMember(application.id, adminId, 'Credentials could not be verified.');
+    const result = await rejectMember(application.id, adminId, 'Credentials could not be verified.');
 
     const after = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
@@ -236,6 +247,84 @@ describe('admin decisions', () => {
     expect(after.status).toBe('REJECTED');
     expect(after.membershipApplication?.status).toBe('REJECTED');
     expect(after.membershipApplication?.rejectionReason).toContain('could not be verified');
+    expect(result.emailSent).toBe(true);
+    expect(sentRejections).toEqual([{
+      email: user.email,
+      applicationCode: application.applicationCode,
+      reason: 'Credentials could not be verified.',
+    }]);
+    expect(after.membershipApplication?.rejectionEmailSentAt).not.toBeNull();
+    expect(after.membershipApplication?.rejectionEmailError).toBeNull();
+    expect(after.membershipApplication?.rejectionEmailAttempts).toBe(1);
+  });
+
+  it('keeps the rejection when the notice fails, then sends the stored reason once', async () => {
+    const { user, application } = await makeApplicant({ key: 'rej-retry', professionalType: 'Counselor' });
+    failNextSend = new Error('smtp is down');
+
+    const result = await rejectMember(application.id, adminId, 'The category no longer matches the evidence.');
+    expect(result.emailSent).toBe(false);
+    expect(result.emailError).toContain('smtp is down');
+    expect(sentRejections).toHaveLength(0);
+
+    const blocked = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { membershipApplication: true },
+    });
+    expect(blocked.status).toBe('REJECTED');
+    expect(blocked.membershipApplication?.rejectionEmailSentAt).toBeNull();
+    expect(blocked.membershipApplication?.rejectionEmailError).toContain('smtp is down');
+
+    const retry = await sendRejectionNotice(application.id, adminId);
+    expect(retry.emailSent).toBe(true);
+    expect(sentRejections).toEqual([{
+      email: user.email,
+      applicationCode: application.applicationCode,
+      reason: 'The category no longer matches the evidence.',
+    }]);
+
+    await expect(sendRejectionNotice(application.id, adminId)).rejects.toMatchObject({ statusCode: 409 });
+    expect(sentRejections).toHaveLength(1);
+  });
+
+  it('sends the stored reason for an application rejected before notices were emailed', async () => {
+    const { user, application } = await makeApplicant({ key: 'rej-legacy', professionalType: 'Clinician' });
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'REJECTED' } });
+    await prisma.membershipApplication.update({
+      where: { id: application.id },
+      data: {
+        status: 'REJECTED',
+        rejectionReason: 'The submitted credentials were incomplete.',
+        rejectionEmailSentAt: null,
+      },
+    });
+
+    const result = await sendRejectionNotice(application.id, adminId);
+    expect(result.emailSent).toBe(true);
+    expect(sentRejections).toEqual([{
+      email: user.email,
+      applicationCode: application.applicationCode,
+      reason: 'The submitted credentials were incomplete.',
+    }]);
+
+    const listed = await adminMembers(req({ q: PREFIX, limit: 50 }));
+    const row = listed.items.find((item) => item.applicationId === application.applicationCode);
+    expect(row?.accountStatus).toBe('Rejected');
+    expect(row?.rejectionEmailSentAt).toBeTruthy();
+  });
+
+  it('refuses a rejection notice when the application is not rejected or has no reason', async () => {
+    const pending = await makeApplicant({ key: 'rej-pending', professionalType: 'Therapist' });
+    await expect(sendRejectionNotice(pending.application.id, adminId)).rejects.toMatchObject({ statusCode: 409 });
+
+    const { user, application } = await makeApplicant({ key: 'rej-noreason', professionalType: 'Therapist' });
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'REJECTED' } });
+    await prisma.membershipApplication.update({
+      where: { id: application.id },
+      data: { status: 'REJECTED', rejectionReason: 'Too short' },
+    });
+    await expect(sendRejectionNotice(application.id, adminId)).rejects.toMatchObject({ statusCode: 422 });
+    expect(sentRejections).toHaveLength(0);
   });
 
   it('refuses to move an already-decided application back to review', async () => {

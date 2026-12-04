@@ -264,6 +264,7 @@ export default function AdminMemberDetailPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [resendingEmail, setResendingEmail] = useState(false);
   const [sendingCertificate, setSendingCertificate] = useState(false);
+  const [sendingRejection, setSendingRejection] = useState(false);
 
   // The decision panels live far down the right-hand column — well below the
   // fold on a phone — so revealing one is not enough on its own: the page has
@@ -402,14 +403,44 @@ export default function AdminMemberDetailPage() {
   };
 
   const submitRejection = async () => {
-    const ok = await runAction(
-      'reject',
-      () => adminApi.rejectMember(id!, rejectionReason),
-      'Could not reject this application.',
-    );
-    if (ok) {
+    if (!application) return;
+    setProcessing('reject');
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const result = await adminApi.rejectMember(id!, rejectionReason);
+      if (result.emailSent) {
+        setActionNotice(`Application rejected. The reason was emailed to ${application.email}.`);
+      } else {
+        setActionError('Application rejected, but the rejection email could not be sent. Use Send rejection email below.');
+      }
       setConfirmRejectOpen(false);
       setDecision(null);
+      refresh();
+    } catch (err) {
+      setActionError(normalizeError(err).message || 'Could not reject this application.');
+    } finally {
+      setProcessing(null);
+    }
+  };
+
+  const sendStoredRejectionEmail = async () => {
+    if (!application) return;
+    setSendingRejection(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const result = await adminApi.sendRejectionEmail(id!);
+      if (result.emailSent) {
+        setActionNotice(`Rejection reason emailed to ${application.email}.`);
+      } else {
+        setActionError(`Could not send the rejection email: ${result.emailError ?? 'unknown error'}`);
+      }
+      refresh();
+    } catch (err) {
+      setActionError(normalizeError(err).message || 'Could not send the rejection email.');
+    } finally {
+      setSendingRejection(false);
     }
   };
 
@@ -550,6 +581,48 @@ export default function AdminMemberDetailPage() {
             {resendingEmail ? <Clock3 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             {resendingEmail ? 'Sending…' : 'Retry email'}
           </Button>
+        </div>
+      )}
+
+      {status === 'REJECTED' && data && !data.rejectionEmailSentAt && (
+        <div className="rounded-lg border border-brass-500/30 bg-brass-100/50 p-4 flex flex-col sm:flex-row sm:items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-brass-700 shrink-0 mt-0.5" />
+          <div className="flex-1 text-sm min-w-0">
+            <p className="font-medium text-brass-700">Rejection email not sent</p>
+            <p className="mt-0.5 text-brass-700/80">
+              {(data.rejectionReason?.trim().length ?? 0) >= 10
+                ? 'The stored reason below is what the applicant will receive.'
+                : 'This application has no rejection reason long enough to send.'}
+              {data.rejectionEmailAttempts > 0 ? ` ${data.rejectionEmailAttempts} attempt${data.rejectionEmailAttempts === 1 ? '' : 's'} so far` : ''}
+              {data.rejectionEmailError ? `: ${data.rejectionEmailError}` : ''}
+            </p>
+            {data.rejectionReason && (
+              <p className="mt-2 whitespace-pre-wrap rounded-md border border-brass-500/20 bg-paper-raised px-3 py-2 text-ink">
+                {data.rejectionReason}
+              </p>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={sendStoredRejectionEmail}
+            disabled={sendingRejection || (data.rejectionReason?.trim().length ?? 0) < 10}
+          >
+            {sendingRejection ? <Clock3 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            {sendingRejection ? 'Sending…' : 'Send rejection email'}
+          </Button>
+        </div>
+      )}
+
+      {status === 'REJECTED' && data?.rejectionEmailSentAt && (
+        <div className="rounded-lg border border-success-600/20 bg-success-100/60 p-4 flex items-start gap-3">
+          <Mail className="h-5 w-5 text-success-600 shrink-0 mt-0.5" />
+          <div className="min-w-0 text-sm text-success-600">
+            <p>Rejection notice emailed to {application.email} on {formatDateFull(data.rejectionEmailSentAt)}.</p>
+            {data.rejectionReason && (
+              <p className="mt-2 whitespace-pre-wrap text-ink">{data.rejectionReason}</p>
+            )}
+          </div>
         </div>
       )}
 

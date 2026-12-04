@@ -276,6 +276,12 @@ model MembershipApplication {
   /// Last delivery failure, kept so an admin can see why nothing arrived.
   approvalEmailError    String?                    @db.Text
   approvalEmailAttempts Int                        @default(0)
+  /// Rejection notice delivery. Set only on a successful send, so a second
+  /// notice is refused once this is non-null. Existing rejected rows stay null
+  /// until an admin sends the stored reason.
+  rejectionEmailSentAt   DateTime?
+  rejectionEmailError    String?                    @db.Text
+  rejectionEmailAttempts Int                        @default(0)
   submittedAt           DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)

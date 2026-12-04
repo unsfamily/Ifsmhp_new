@@ -478,6 +478,11 @@ export default function AdminMembersPage() {
                                   </p>
                                 )}
                               </div>
+                            ) : m.accountStatus === 'Rejected' && !m.rejectionEmailSentAt ? (
+                              <p className="inline-flex items-center gap-1 text-[11px] text-danger-600">
+                                <AlertCircle className="h-3 w-3" />
+                                Rejection email not sent
+                              </p>
                             ) : (
                               <span className="text-xs text-ink-subtle">—</span>
                             )}
@@ -487,6 +492,12 @@ export default function AdminMembersPage() {
                               <StatusIcon className="h-3 w-3 mr-1" />
                               {m.accountStatus}
                             </Badge>
+                            {m.accountStatus === 'Rejected' && !m.rejectionEmailSentAt && (
+                              <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-danger-600 xl:hidden">
+                                <AlertCircle className="h-3 w-3" />
+                                Rejection email not sent
+                              </p>
+                            )}
                           </td>
                           <td className="py-3.5 px-2 text-right align-top">
                             <div className="inline-flex items-center gap-1.5 justify-end relative">

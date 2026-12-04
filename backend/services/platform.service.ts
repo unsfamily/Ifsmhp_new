@@ -20,7 +20,7 @@ import { logger } from '../utils/logger';
 import { writeAudit, changesBetween } from './audit.service';
 import { toCsv } from '../utils/csv';
 import { toExcelSheet } from '../utils/excel-sheet';
-import { sendApprovalEmail, sendMembershipCertificateEmail } from './mail.service';
+import { sendApprovalEmail, sendMembershipCertificateEmail, sendRejectionEmail } from './mail.service';
 import { renderApplicationCertificate } from './membership-certificate.service';
 import { isLegacyVideoUrl } from '../domain/document-exchange';
 import { memberPhoneMessage, memberPhoneSchema } from '../domain/member-profile';
@@ -1810,6 +1810,8 @@ function serializeMember(
     approvedAt: user.memberProfile?.approvedAt ?? null,
     approvalEmailSentAt: user.membershipApplication?.approvalEmailSentAt ?? null,
     approvalEmailError: user.membershipApplication?.approvalEmailError ?? null,
+    rejectionEmailSentAt: user.membershipApplication?.rejectionEmailSentAt ?? null,
+    rejectionEmailError: user.membershipApplication?.rejectionEmailError ?? null,
     credentials: user.memberProfile?.credentials.length ?? 0,
     priority: user.membershipApplication?.priority ?? 'Standard',
     applicationId: user.membershipApplication?.applicationCode,
@@ -2140,6 +2142,9 @@ export async function adminMemberDetail(id: string) {
     approvalEmailSentAt: application.approvalEmailSentAt,
     approvalEmailError: application.approvalEmailError,
     approvalEmailAttempts: application.approvalEmailAttempts,
+    rejectionEmailSentAt: application.rejectionEmailSentAt,
+    rejectionEmailError: application.rejectionEmailError,
+    rejectionEmailAttempts: application.rejectionEmailAttempts,
     slaDays: daysSince(application.submittedAt),
     statusHistory: application.histories,
     memberId: application.profile.memberId,
@@ -2287,17 +2292,96 @@ export async function emailMembershipCertificate(id: string, actorId: string) {
   return emailError ? { emailSent: false, emailError } : { emailSent: true };
 }
 
+interface RejectionRecipient {
+  applicationId: string;
+  applicationCode: string;
+  email: string;
+  fullName: string;
+  reason: string;
+}
+
+/** Shortest stored reason that can be sent to an applicant. */
+const REJECTION_EMAIL_REASON_MIN = 10;
+
+/**
+ * External email cannot join the rejection transaction. Persist its outcome
+ * after the decision is committed so a mail failure cannot undo the rejection.
+ */
+async function deliverRejectionEmail(
+  recipient: RejectionRecipient, actorId: string, resend = false,
+): Promise<{ emailSent: boolean; emailError?: string }> {
+  let emailError: string | undefined;
+  try {
+    await sendRejectionEmail(recipient.email, recipient.fullName, recipient.applicationCode, recipient.reason);
+  }
+  catch (error) {
+    emailError = error instanceof Error ? error.message : String(error);
+    logger.error('Rejection email failed', { applicationId: recipient.applicationId });
+  }
+  await prisma.$transaction(async tx => {
+    await tx.membershipApplication.update({ where: { id: recipient.applicationId }, data: {
+      ...(emailError ? { rejectionEmailError: emailError } : { rejectionEmailSentAt: new Date(), rejectionEmailError: null }),
+      rejectionEmailAttempts: { increment: 1 },
+    } });
+    await writeAudit({ actorId, action: resend ? 'MembershipRejectionEmailResent' : 'MembershipRejectionEmailOutcome', entity: `MembershipApplication ${recipient.applicationId}`, outcome: emailError ? 'FAILED' : 'SUCCEEDED', metadata: { channel: 'EMAIL' } }, tx);
+  });
+  return emailError ? { emailSent: false, emailError } : { emailSent: true };
+}
+
 export async function rejectMember(id: string, actorId: string, reason: string, note?: string) {
-  return prisma.$transaction(async tx => {
+  const rejected = await prisma.$transaction(async tx => {
     const app = await lockApplication(tx, id);
     if (!['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(app.status)) throw ApiError.conflict('Only pending applications can be rejected.');
-    if (app.status === 'REJECTED') return { status: 'REJECTED', reason: app.rejectionReason };
+    if (app.status === 'REJECTED') return { alreadyRejected: true as const, status: 'REJECTED' as const, reason: app.rejectionReason };
     await tx.user.update({ where: { id: app.userId }, data: { status: 'REJECTED' } });
     await tx.membershipApplication.update({ where: { id: app.id }, data: { status: 'REJECTED', reviewedAt: new Date(), reviewedById: actorId, rejectionReason: reason, reviewNotes: note } });
     await tx.applicationStatusHistory.create({ data: { applicationId: app.id, fromStatus: app.status, toStatus: 'REJECTED', actorId, note: reason } });
     await writeAudit({ actorId, action: 'MembershipRejected', entity: `MembershipApplication ${app.id}`, changes: { status: { before: app.status, after: 'REJECTED' } } }, tx);
-    return { status: 'REJECTED', reason };
+    return {
+      alreadyRejected: false as const,
+      status: 'REJECTED' as const,
+      reason,
+      applicationId: app.id,
+      applicationCode: app.applicationCode,
+      email: app.user.email,
+      fullName: app.user.fullName,
+    };
   });
+  if (rejected.alreadyRejected) return { status: rejected.status, reason: rejected.reason, emailSent: false };
+  const delivery = await deliverRejectionEmail(rejected, actorId);
+  return { status: rejected.status, reason: rejected.reason, ...delivery };
+}
+
+/**
+ * Sends the stored rejection reason to an applicant who is already rejected.
+ *
+ * This is the path for applications rejected before notices were emailed, and
+ * for a retry after a failed send. A successful send is recorded once and a
+ * later request is refused.
+ */
+export async function sendRejectionNotice(id: string, actorId: string) {
+  const app = await prisma.membershipApplication.findFirst({
+    where: { OR: [{ id }, { userId: id }, { applicationCode: id }] },
+    include: { user: true },
+  });
+  if (!app || app.user.deletedAt) throw ApiError.notFound('Member application not found');
+  if (app.status !== 'REJECTED') {
+    throw new ApiError(409, 'Only a rejected application can be sent a rejection notice');
+  }
+  const reason = app.rejectionReason?.trim() ?? '';
+  if (reason.length < REJECTION_EMAIL_REASON_MIN) {
+    throw ApiError.unprocessable('This application has no rejection reason to include in the email.', [{ field: 'reason', message: 'Record a rejection reason of at least 10 characters before sending.' }]);
+  }
+  if (app.rejectionEmailSentAt) {
+    throw new ApiError(409, 'A rejection notice has already been sent to this applicant');
+  }
+  return deliverRejectionEmail({
+    applicationId: app.id,
+    applicationCode: app.applicationCode,
+    email: app.user.email,
+    fullName: app.user.fullName,
+    reason,
+  }, actorId, app.rejectionEmailAttempts > 0);
 }
 
 /** Days a queued project may sit before the review SLA is considered breached. */
