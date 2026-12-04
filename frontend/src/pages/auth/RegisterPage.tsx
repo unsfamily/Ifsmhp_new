@@ -59,7 +59,7 @@ const registerFields = z.object({
   institution: z.string().trim().max(200),
   communicationAddress: z.string().trim().max(1000),
   credentials: z.string().trim().max(5000),
-  researchInterests: z.array(commemorativeAwardEnum).min(1, 'Select at least one commemorative award.').max(2, 'You can choose only two.').refine((items) => new Set(items).size === items.length, 'Select each award only once.'),
+  researchInterests: z.array(commemorativeAwardEnum).min(1, 'Select at least one commemorative award.').refine((items) => new Set(items).size === items.length, 'Select each award only once.'),
   agreeTerms: z.literal(true, { errorMap: () => ({ message: 'You must accept the terms' }) }),
 });
 const schema = registerFields.superRefine((value, ctx) => {
@@ -735,7 +735,7 @@ export default function RegisterPage() {
 
                 {schoolStudent && (
                   <p className="rounded-lg border border-forum-200 bg-forum-50 px-3 py-2 text-sm text-forum-900">
-                    School students choose up to two commemorative awards. Organization, address, credentials, and education are not required.
+                    School students choose commemorative awards. Organization, address, credentials, and education are not required.
                   </p>
                 )}
 
@@ -770,7 +770,7 @@ export default function RegisterPage() {
                           value={field.value}
                           onChange={field.onChange}
                           error={errors.researchInterests?.message}
-                          hint="Choose up to two commemorative awards."
+                          hint="Choose any commemorative awards."
                         />
                       )}
                     />

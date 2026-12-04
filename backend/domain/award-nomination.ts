@@ -32,6 +32,22 @@ export const DISCIPLINARY_AWARDS = [
   ['VIDYARTHI', 'Ganesh Shankar Vidyarthi Award'],
   ['RADHAKRISHNAN', 'Dr. Sarvepalli Radhakrishnan Award'],
   ['KRISHNA_IYER', 'Justice V. R. Krishna Iyer Award'],
+  ['SN_BOSE', 'S. N. Bose Award'],
+  ['JC_BOSE', 'J. C. Bose Award'],
+  ['KALAM_AEROSPACE', 'A. P. J. Abdul Kalam Award'],
+  ['SARABHAI_SPACE', 'Vikram Sarabhai Award'],
+  ['BHABHA_NUCLEAR', 'Homi Jehangir Bhabha Award'],
+  ['RAMACHANDRAN', 'G. N. Ramachandran Award'],
+  ['KURIEN', 'Verghese Kurien Award'],
+  ['BC_ROY', 'B. C. Roy Award'],
+  ['SUSHRUTA', 'Sushruta Award'],
+  ['CHARAKA', 'Charaka Award'],
+  ['FREUD', 'Sigmund Freud Award'],
+  ['JUNG', 'Carl Jung Award'],
+  ['AMARTYA_SEN_SOCIOLOGY', 'Amartya Sen Award — Sociology & Anthropology'],
+  ['INDIRA_GANDHI', 'Indira Gandhi Award'],
+  ['CHANDRASEKHAR', 'K. Subrahmanyan Chandrasekhar Award'],
+  ['SATYAJIT_RAY', 'Satyajit Ray Award'],
 ] as const;
 
 export const COMMEMORATIVE_AWARD_LABELS = [
@@ -60,6 +76,22 @@ export const COMMEMORATIVE_AWARD_LABELS = [
   'Ganesh Shankar Vidyarthi Award — Journalism & Media',
   'Dr. Sarvepalli Radhakrishnan Award — Education',
   'Justice V. R. Krishna Iyer Award — Law & Constitutional Studies',
+  'S. N. Bose Award — Mathematics',
+  'J. C. Bose Award — Life Sciences & Biology',
+  'A. P. J. Abdul Kalam Award — Aerospace & Space Sciences',
+  'Vikram Sarabhai Award — Space Science, Technology & Applications',
+  'Homi Jehangir Bhabha Award — Nuclear Science & Technology',
+  'G. N. Ramachandran Award — Biotechnology & Molecular Sciences',
+  'Verghese Kurien Award — Dairy Science, Animal Husbandry & Rural Development',
+  'B. C. Roy Award — Medical Sciences & Healthcare',
+  'Sushruta Award — Surgery & Clinical Innovation',
+  'Charaka Award — Traditional Medicine, Integrative & Holistic Health',
+  'Sigmund Freud Award — Mental Health & Psychological Sciences',
+  'Carl Jung Award — Analytical Psychology, Consciousness & Human Development',
+  'Amartya Sen Award — Sociology & Anthropology',
+  'Indira Gandhi Award — Public Policy, Governance & Social Leadership',
+  'K. Subrahmanyan Chandrasekhar Award — Physics',
+  'Satyajit Ray Award — Media, Communication & Knowledge Society',
 ] as const;
 
 export const SPECIAL_MEDALS = [
@@ -193,9 +225,8 @@ const AWARD_ALLOCATION = [
   { codes: ['VIDYARTHI'], senior: 1, midCareer: 1, young: 1 },
   { codes: ['RADHAKRISHNAN'], senior: 1, midCareer: 1, young: 1 },
   { codes: ['KRISHNA_IYER'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['SN_BOSE', 'JC_BOSE', 'KALAM_AEROSPACE', 'SARABHAI_SPACE', 'BHABHA_NUCLEAR', 'RAMACHANDRAN', 'KURIEN', 'BC_ROY', 'SUSHRUTA', 'CHARAKA', 'FREUD', 'JUNG', 'AMARTYA_SEN_SOCIOLOGY', 'INDIRA_GANDHI', 'CHANDRASEKHAR', 'SATYAJIT_RAY'], senior: 16, midCareer: 16, young: 16 },
 ] as const;
-
-export const AWARD_SEAT_FULL = 'This award has already been nominated.';
 
 export function awardSeatLimit(awardCode: string, division: string | null): number {
   if ((medalCodes as readonly string[]).includes(awardCode)) return division === null ? 1 : 0;

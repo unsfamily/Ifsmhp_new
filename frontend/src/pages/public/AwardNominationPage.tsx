@@ -11,9 +11,7 @@ import {
   NOMINATION_EMAIL_NOTICE,
   NOMINATION_SUCCESS,
   awardNominationSchema,
-  awardOptionClosed,
   emptyAwardNomination,
-  type AwardSeat,
 } from '../../domain/awardNomination';
 import { CEREMONY_ADDRESS, CEREMONY_EVENT_DATE, CEREMONY_VENUE } from '../../domain/ceremonyProgramme';
 import { CEREMONY_PAGE_PATH, CEREMONY_SLUG } from '../../domain/ceremonyRegistration';
@@ -41,20 +39,7 @@ export default function AwardNominationPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<{ emailSent: boolean } | null>(null);
-  const [seats, setSeats] = useState<AwardSeat[]>([]);
   const submittingRef = useRef(false);
-
-  const loadSeats = (signal?: AbortSignal) => {
-    publicApi.awardNominationAvailability(CEREMONY_SLUG, signal)
-      .then((next) => { if (!signal?.aborted) setSeats(next); })
-      .catch(() => { if (!signal?.aborted) setSeats([]); });
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadSeats(controller.signal);
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const previous = document.title;
@@ -135,7 +120,6 @@ export default function AwardNominationPage() {
       const problem = normalizeError(error);
       setErrors(problem.fieldErrors);
       setFormError(Object.keys(problem.fieldErrors).length ? 'Please correct the highlighted fields.' : problem.message);
-      loadSeats();
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -174,56 +158,38 @@ export default function AwardNominationPage() {
 
               <fieldset className="space-y-4">
                 <legend className="font-display text-xl font-semibold text-forum-900">Award nominated for</legend>
-                {DISCIPLINARY_AWARD_OPTIONS.some(([code]) => awardOptionClosed(code, form.division, seats)) && (
-                  <p id="nomination-award-availability" role="status" className="rounded-lg border border-brass-500/30 bg-brass-50 px-4 py-3 text-sm text-forum-900">
-                    Disabled awards have already been nominated.
-                  </p>
-                )}
-                <SelectInput id="nomination-awardCode" label="Commemorative award" required value={form.awardCode} error={errors.awardCode} disabled={submitting} aria-describedby={DISCIPLINARY_AWARD_OPTIONS.some(([code]) => awardOptionClosed(code, form.division, seats)) ? 'nomination-award-availability' : undefined} onChange={(event) => {
+                <SelectInput id="nomination-awardCode" label="Commemorative award" required value={form.awardCode} error={errors.awardCode} disabled={submitting} onChange={(event) => {
                   const awardCode = event.target.value;
-                  setForm((current) => ({
-                    ...current,
-                    awardCode,
-                    division: awardCode && current.division && awardOptionClosed(awardCode, current.division, seats) ? '' : current.division,
-                  }));
+                  setForm((current) => ({ ...current, awardCode }));
                   setErrors((current) => {
-                    if (!current.awardCode && !current.division) return current;
+                    if (!current.awardCode) return current;
                     const next = { ...current };
                     delete next.awardCode;
-                    if (awardCode && form.division && awardOptionClosed(awardCode, form.division, seats)) delete next.division;
                     return next;
                   });
                 }}>
-                  <option value="">Select one of the 25 awards</option>
-                  {DISCIPLINARY_AWARD_OPTIONS.map(([code, label]) => {
-                    const closed = awardOptionClosed(code, form.division, seats);
-                    return <option key={code} value={code} disabled={closed}>{closed ? `${label} (already nominated)` : label}</option>;
-                  })}
+                  <option value="">Select an award</option>
+                  {DISCIPLINARY_AWARD_OPTIONS.map(([code, label]) => (
+                    <option key={code} value={code}>{label}</option>
+                  ))}
                 </SelectInput>
                 <fieldset id="nomination-division" aria-invalid={Boolean(errors.division)}>
                   <legend className="mb-2 text-sm font-medium text-ink">Recognition division<span className="ml-1 text-danger-600">*</span></legend>
                   <div className="space-y-2">
-                    {DIVISION_OPTIONS.map(([code, label]) => {
-                      const closed = Boolean(form.awardCode) && awardOptionClosed(form.awardCode, code, seats);
-                      return (
-                        <label key={code} className={`flex items-start gap-2.5 text-sm ${closed ? 'text-ink-subtle' : 'text-ink'}`}>
-                          <input type="radio" name="nominationDivision" className="mt-0.5 h-4 w-4 accent-forum-700" value={code} checked={form.division === code} disabled={submitting || closed} onChange={() => {
-                            setForm((current) => ({
-                              ...current,
-                              division: code,
-                              awardCode: current.awardCode && awardOptionClosed(current.awardCode, code, seats) ? '' : current.awardCode,
-                            }));
-                            setErrors((current) => {
-                              if (!current.division && !current.awardCode) return current;
-                              const next = { ...current };
-                              delete next.division;
-                              return next;
-                            });
-                          }} />
-                          <span>{closed ? `${label} (already nominated)` : label}</span>
-                        </label>
-                      );
-                    })}
+                    {DIVISION_OPTIONS.map(([code, label]) => (
+                      <label key={code} className="flex items-start gap-2.5 text-sm text-ink">
+                        <input type="radio" name="nominationDivision" className="mt-0.5 h-4 w-4 accent-forum-700" value={code} checked={form.division === code} disabled={submitting} onChange={() => {
+                          setForm((current) => ({ ...current, division: code }));
+                          setErrors((current) => {
+                            if (!current.division) return current;
+                            const next = { ...current };
+                            delete next.division;
+                            return next;
+                          });
+                        }} />
+                        <span>{label}</span>
+                      </label>
+                    ))}
                   </div>
                   {errors.division && <p role="alert" className="mt-1 text-xs text-danger-600">{errors.division}</p>}
                 </fieldset>

@@ -22,16 +22,16 @@ export default function CheckboxDropdown({
   error,
   hint,
   required = false,
-  max = 2,
+  max,
   limitMessage = 'You can choose only two.',
-  placeholder = 'Select up to two awards',
+  placeholder = 'Select awards',
 }: CheckboxDropdownProps) {
   const generatedId = useId();
   const id = generatedId;
   const labelId = `${id}-label`;
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const atLimit = value.length >= max;
+  const atLimit = max !== undefined && value.length >= max;
 
   useEffect(() => {
     if (!open) return;
@@ -54,7 +54,7 @@ export default function CheckboxDropdown({
       onChange(value.filter((item) => item !== option));
       return;
     }
-    if (value.length >= max) return;
+    if (max !== undefined && value.length >= max) return;
     onChange([...value, option]);
   };
 

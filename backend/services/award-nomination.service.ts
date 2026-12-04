@@ -2,11 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type AwardNomination } from '@prisma/client';
 import { prisma } from '../config/database';
 import {
-  AWARD_SEAT_FULL,
   awardDivisionLabel,
   awardLabel,
   awardSeatCatalogue,
-  awardSeatLimit,
   nominationTypeLabel,
   type AwardNominationInput,
 } from '../domain/award-nomination';
@@ -35,17 +33,6 @@ function claimedFileConflict(error: unknown): ApiError | null {
     return ApiError.unprocessable('That photograph is already attached to a nomination.', [{ field: 'photo', message: 'Upload a different photograph.' }]);
   }
   return null;
-}
-
-async function assertSeatAvailable(tx: Prisma.TransactionClient, slug: CeremonySlug, input: AwardNominationInput, ignoreId?: string) {
-  const division = input.division ?? null;
-  const limit = awardSeatLimit(input.awardCode, division);
-  const used = await tx.awardNomination.count({
-    where: { ceremonySlug: slug, awardCode: input.awardCode, division, ...(ignoreId ? { id: { not: ignoreId } } : {}) },
-  });
-  if (used >= limit) {
-    throw ApiError.unprocessable(AWARD_SEAT_FULL, [{ field: 'awardCode', message: 'This award has already been nominated. Choose another award.' }]);
-  }
 }
 
 function nominationFailure(error: unknown): ApiError {
@@ -131,7 +118,6 @@ async function saveNomination(slug: CeremonySlug, emailNormalized: string, input
     const existing = await tx.awardNomination.findUnique({
       where: { ceremonySlug_nomineeEmailNormalized_awardCode: { ceremonySlug: slug, nomineeEmailNormalized: emailNormalized, awardCode: input.awardCode } },
     });
-    await assertSeatAvailable(tx, slug, input, existing?.id);
     let saved = existing
       ? await tx.awardNomination.update({ where: { id: existing.id }, data: details })
       : await tx.awardNomination.create({
