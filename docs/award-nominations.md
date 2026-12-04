@@ -1,6 +1,6 @@
 # Award nominations
 
-The public nomination form offers 41 commemorative awards: the original 25, plus the poster categories that were not already in that list. The allocation chart gives each named award one seat at each recognition level: Senior (Distinguished Fellows), Mid-career (Excellence), and Young (Rising Achievers). That is 123 seats. The three special medals are not on the public form. Each medal has one seat and no recognition division. Membership registration uses the same 41 labels and does not limit how many a person may select.
+The public nomination form offers the 25 commemorative awards. The allocation chart gives each named award one seat at each recognition level: Senior (Distinguished Fellows), Mid-career (Excellence), and Young (Rising Achievers). That is 75 seats. The three special medals are not on the public form. Each medal has one seat and no recognition division. Membership registration uses the same 25 labels and does not limit how many a person may select.
 
 `GET /public/awards/:slug/nomination-availability` returns `{ seats }` with `awardCode`, `division`, `used`, `limit`, and `closed`. It does not return nominee names, email addresses, or other nomination fields. The response uses `Cache-Control: no-store`. An unknown ceremony returns 404.
 

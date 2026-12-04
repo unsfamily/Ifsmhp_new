@@ -46,7 +46,7 @@ export default function CeremonyAwardProgramme({ programme }: { programme: Cerem
         {allocation.length > 0 && (
           <div className="mt-10 overflow-hidden rounded-2xl border border-paper-border bg-paper shadow-sm">
             <div className="border-b border-paper-border bg-forum-50 px-5 py-4 sm:px-6">
-              <h3 className="font-display text-xl font-semibold text-forum-900 sm:text-2xl">Final allocation of {allocationTotal.total} awards</h3>
+              <h3 className="font-display text-xl font-semibold text-forum-900 sm:text-2xl">Final allocation of 75 awards</h3>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-[15px]">
