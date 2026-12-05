@@ -2,7 +2,7 @@
  * Office Open XML workbook (.xlsx). Excel and LibreOffice open it without a
  * spreadsheet dependency, and the same formula guard used by the CSV writer applies.
  */
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { deflateRawSync, inflateRawSync, type ZlibOptions } from 'node:zlib';
 
 const FORMULA = /^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/;
 
@@ -158,4 +158,165 @@ export function toExcelSheet(sheetName: string, headers: string[], rows: unknown
     { name: 'xl/styles.xml', data: Buffer.from(styles) },
     { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(worksheetXml(headers, rows)) },
   ]);
+}
+
+const MAX_ZIP_ENTRIES = 32;
+const MAX_ENTRY_BYTES = 2 * 1024 * 1024;
+const MAX_WORKBOOK_TEXT_BYTES = 4 * 1024 * 1024;
+const MAX_SHEET_COLUMNS = 32;
+const inflateLimit: ZlibOptions = { maxOutputLength: MAX_ENTRY_BYTES };
+
+/** A workbook this importer will not read. The message is safe to show. */
+export class WorkbookReadError extends Error {
+  constructor(message = 'This workbook could not be read.') {
+    super(message);
+    this.name = 'WorkbookReadError';
+  }
+}
+
+function findEndOfCentralDirectory(workbook: Buffer): number {
+  if (workbook.length < 22 || workbook.subarray(0, 2).toString() !== 'PK') throw new WorkbookReadError();
+  const start = Math.max(0, workbook.length - 22 - 0xffff);
+  for (let offset = workbook.length - 22; offset >= start; offset -= 1) {
+    if (workbook.readUInt32LE(offset) === 0x06054b50) return offset;
+  }
+  throw new WorkbookReadError();
+}
+
+function unzipWorkbook(workbook: Buffer): Map<string, string> {
+  const end = findEndOfCentralDirectory(workbook);
+  const count = workbook.readUInt16LE(end + 8);
+  const directorySize = workbook.readUInt32LE(end + 12);
+  const directoryOffset = workbook.readUInt32LE(end + 16);
+  if (count === 0xffff || directoryOffset === 0xffffffff || count > MAX_ZIP_ENTRIES) throw new WorkbookReadError();
+  if (directoryOffset + directorySize > workbook.length) throw new WorkbookReadError();
+  const entries = new Map<string, string>();
+  let offset = directoryOffset;
+  let total = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (offset + 46 > workbook.length || workbook.readUInt32LE(offset) !== 0x02014b50) throw new WorkbookReadError();
+    const method = workbook.readUInt16LE(offset + 10);
+    const compressedSize = workbook.readUInt32LE(offset + 20);
+    const uncompressedSize = workbook.readUInt32LE(offset + 24);
+    const nameLength = workbook.readUInt16LE(offset + 28);
+    const extraLength = workbook.readUInt16LE(offset + 30);
+    const commentLength = workbook.readUInt16LE(offset + 32);
+    const localOffset = workbook.readUInt32LE(offset + 42);
+    const name = workbook.subarray(offset + 46, offset + 46 + nameLength).toString('utf8').replace(/\\/g, '/');
+    offset += 46 + nameLength + extraLength + commentLength;
+    if (name.includes('vbaProject') || name.includes('..') || uncompressedSize > MAX_ENTRY_BYTES || compressedSize > workbook.length) throw new WorkbookReadError();
+    if (method !== 0 && method !== 8) throw new WorkbookReadError();
+    if (localOffset + 30 > workbook.length || workbook.readUInt32LE(localOffset) !== 0x04034b50) throw new WorkbookReadError();
+    const localNameLength = workbook.readUInt16LE(localOffset + 26);
+    const localExtraLength = workbook.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    if (dataStart + compressedSize > workbook.length) throw new WorkbookReadError();
+    const compressed = workbook.subarray(dataStart, dataStart + compressedSize);
+    let data: Buffer;
+    try {
+      data = method === 0 ? compressed : inflateRawSync(compressed, inflateLimit);
+    } catch {
+      throw new WorkbookReadError();
+    }
+    if (data.length > MAX_ENTRY_BYTES) throw new WorkbookReadError();
+    total += data.length;
+    if (total > MAX_WORKBOOK_TEXT_BYTES) throw new WorkbookReadError();
+    entries.set(name, data.toString('utf8'));
+  }
+  return entries;
+}
+
+function tagAttributes(tag: string): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  for (const match of tag.matchAll(/([A-Za-z0-9:_.-]+)="([^"]*)"/g)) attributes[match[1]!] = match[2]!;
+  return attributes;
+}
+
+function decodeXml(value: string): string {
+  return value
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function columnIndex(reference: string): number {
+  const letters = /^[A-Z]+/i.exec(reference)?.[0]?.toUpperCase() ?? '';
+  if (!letters) return -1;
+  let index = 0;
+  for (const char of letters) index = index * 26 + (char.charCodeAt(0) - 64);
+  return index - 1;
+}
+
+function sharedStrings(xml: string | undefined): string[] {
+  if (!xml) return [];
+  const values: string[] = [];
+  for (const item of xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+    const text = [...item[1]!.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((part) => decodeXml(part[1] ?? '')).join('');
+    values.push(text);
+  }
+  return values;
+}
+
+function cellTextValue(cell: string, strings: string[]): string {
+  const type = tagAttributes(cell).t;
+  if (type === 'inlineStr') {
+    return [...cell.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((part) => decodeXml(part[1] ?? '')).join('');
+  }
+  const raw = decodeXml(/<v>([\s\S]*?)<\/v>/.exec(cell)?.[1] ?? '');
+  if (type === 's') return strings[Number(raw)] ?? '';
+  return raw;
+}
+
+export interface SheetRow {
+  row: number;
+  cells: string[];
+}
+
+function worksheetRows(xml: string, strings: string[]): SheetRow[] {
+  const rows: SheetRow[] = [];
+  for (const match of xml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+    const rowNumber = Number(tagAttributes(match[1] ?? '').r);
+    if (!Number.isInteger(rowNumber) || rowNumber < 1 || rowNumber > 10000) throw new WorkbookReadError();
+    const values: string[] = [];
+    for (const cell of match[2]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const reference = tagAttributes(cell[1] ?? '').r ?? '';
+      const index = columnIndex(reference);
+      if (index < 0 || index >= MAX_SHEET_COLUMNS) throw new WorkbookReadError('This spreadsheet has too many columns.');
+      values[index] = cellTextValue(`${cell[1] ?? ''}${cell[2] ?? ''}`, strings);
+    }
+    rows.push({ row: rowNumber, cells: values.map((value) => value ?? '') });
+  }
+  return rows;
+}
+
+function firstSheetPath(entries: Map<string, string>): string {
+  const workbook = entries.get('xl/workbook.xml');
+  const relationships = entries.get('xl/_rels/workbook.xml.rels');
+  if (!workbook || !relationships) throw new WorkbookReadError();
+  const sheetTag = /<sheet\b[^>]*\/?>/.exec(workbook)?.[0];
+  if (!sheetTag) throw new WorkbookReadError();
+  const relationshipId = tagAttributes(sheetTag)['r:id'];
+  if (!relationshipId) throw new WorkbookReadError();
+  let target = '';
+  for (const relationship of relationships.matchAll(/<Relationship\b[^>]*\/?>/g)) {
+    const attributes = tagAttributes(relationship[0]);
+    if (attributes.Id === relationshipId) target = attributes.Target ?? '';
+  }
+  if (!target || target.includes('..')) throw new WorkbookReadError();
+  const path = target.replace(/^\//, '');
+  return path.startsWith('xl/') ? path : `xl/${path}`;
+}
+
+/** Reads the first worksheet. Accepts inline strings and shared strings. */
+export function readFirstSheet(workbook: Buffer): SheetRow[] {
+  const entries = unzipWorkbook(workbook);
+  const sheet = entries.get(firstSheetPath(entries));
+  if (!sheet) throw new WorkbookReadError();
+  const rows = worksheetRows(sheet, sharedStrings(entries.get('xl/sharedStrings.xml')));
+  if (rows.length > 10001) throw new WorkbookReadError();
+  return rows;
 }

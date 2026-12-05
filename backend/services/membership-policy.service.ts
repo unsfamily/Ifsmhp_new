@@ -5,12 +5,12 @@ import { prisma } from '../config/database';
 import { effectiveSettings } from './settings.service';
 import { writeAudit } from './audit.service';
 import { ApiError } from '../utils/ApiError';
-import { applicationFeeUpiPayment, legacyMembershipPolicy, membershipSettings, manualMemberId, isApplicationFeeExempt, isCvOptional, isRetiredProfessionalType, isSchoolStudent, normalizePaymentReference, paymentReference, type MembershipPolicy, type MembershipPolicySnapshot } from '../domain/membership';
+import { applicationFeeUpiPayment, legacyMembershipPolicy, membershipSettings, manualMemberId, isApplicationFeeExempt, isCollegeStudent, isCvOptional, isRetiredProfessionalType, isSchoolStudent, normalizePaymentReference, paymentReference, type MembershipPolicy, type MembershipPolicySnapshot } from '../domain/membership';
 import { REGISTRATION_MAX_BYTES, resolveRegistrationDocuments, verifyRegistrationClaimToken, type RegistrationDocumentClaim } from './registration-documents.service';
 type DB = Prisma.TransactionClient;
 export const policyFor = (value: unknown): MembershipPolicy => value == null ? { ...legacyMembershipPolicy } : membershipSettings.parse(value);
 export const requiredKinds = (p: MembershipPolicy): RegistrationDocumentClaim['kind'][] => (p.requireCredential ? ['CREDENTIAL'] : []);
-export const evidenceKinds = (p: MembershipPolicy, professionalType?: string | null): RegistrationDocumentClaim['kind'][] => requiredKinds(p).filter((kind) => !(kind === 'CV' && isCvOptional(professionalType ?? '')) && !(isSchoolStudent(professionalType ?? '') && kind === 'CREDENTIAL'));
+export const evidenceKinds = (p: MembershipPolicy, professionalType?: string | null): RegistrationDocumentClaim['kind'][] => requiredKinds(p).filter((kind) => !(kind === 'CV' && isCvOptional(professionalType ?? '')) && !((isSchoolStudent(professionalType ?? '') || isCollegeStudent(professionalType ?? '')) && kind === 'CREDENTIAL'));
 export async function currentMembershipPolicy(): Promise<MembershipPolicySnapshot> {
   return prisma.$transaction(async tx => ({ values: (await effectiveSettings(tx)).membership, revision: (await tx.settingRevision.findUnique({ where: { section: 'membership' } }))?.revision ?? 0 }));
 }
@@ -29,7 +29,8 @@ export interface RegistrationEvidence {
   paymentScreenshot?: { fileId: string; claimToken: string };
 }
 export async function validateMembershipEvidence(input: RegistrationEvidence, p: MembershipPolicy, db: DB = prisma) {
-  const documents = await resolveRegistrationDocuments(input.documents, db, [...evidenceKinds(p, input.professionalType), 'PHOTO']);
+  const requiredDocuments = [...evidenceKinds(p, input.professionalType), ...(isCollegeStudent(input.professionalType ?? '') ? [] : ['PHOTO' as const])];
+  const documents = await resolveRegistrationDocuments(input.documents, db, requiredDocuments);
   const referrals = input.referrals ?? [], claims = input.referenceLetters ?? [];
   const schoolStudent = isSchoolStudent(input.professionalType ?? '');
   if (!schoolStudent && referrals.length < p.referralCount) throw ApiError.unprocessable('Referrals are required.', [{ field: 'referrals', message: `Provide at least ${p.referralCount} referrals.` }]);

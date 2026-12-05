@@ -22,6 +22,10 @@ export type ApplicationStatusLabel = 'Pending' | 'Under Review' | 'Approved' | '
 export type AccountStatusLabel = 'Pending' | 'Active' | 'Rejected' | 'Suspended' | 'Deactivated';
 export type ApplicationPriority = 'Standard' | 'High' | 'Urgent';
 
+export type StudentImportRow =
+  | { row: number; email: string; status: 'created'; applicationCode: string }
+  | { row: number; email: string; status: 'failed'; message: string };
+
 /** One row of the membership queue, as returned by `GET /admin/members`. */
 export interface AdminMemberRow {
   /** Application id when one exists, else the user id. Accepted by every /members/:id action. */
@@ -344,6 +348,21 @@ const patch = async (url: string, payload?: unknown) => (await apiClient.patch<E
 export const adminApi = {
   stats: () => get('/admin/stats'),
   members: (params?: Record<string, unknown>) => get('/admin/members', params) as Promise<AdminMembersResult>,
+  downloadStudentImportTemplate: async () => {
+    const response = await apiClient.get<Blob>('/admin/students/import-template', { responseType: 'blob' });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ifsmhp-students.xlsx';
+    link.click();
+    URL.revokeObjectURL(url);
+  },
+  importStudents: async (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    const response = await apiClient.post<Envelope<{ rows: StudentImportRow[] }>>('/admin/students/import', body, { timeout: 120_000 });
+    return response.data.data;
+  },
   exportMembers: async (params?: Record<string, unknown>) => {
     const response = await apiClient.get('/admin/members/export', { params, responseType: 'blob' });
     const disposition = String(response.headers['content-disposition'] ?? '');

@@ -196,8 +196,12 @@ describe('Membership settings, registration and review', () => {
     expect(codes.has(student.email)).toBe(false);
     expect((await request(app).post(api + '/auth/otp/request').send(student)).status).toBe(409);
     const missingPhoto = { ...input([], 'Student'), purpose: 'REGISTER' as const, policyRevision: snap.revision };
-    expect((await request(app).post(api + '/auth/otp/request').send(missingPhoto)).status).toBe(422);
-    expect(await prisma.user.count({ where: { email: missingPhoto.email } })).toBe(0);
+    const withoutPhoto = await request(app).post(api + '/auth/otp/request').send(missingPhoto);
+    expect(withoutPhoto.status).toBe(201);
+    expect(await prisma.user.count({ where: { email: missingPhoto.email } })).toBe(1);
+    const imported = await prisma.user.findUniqueOrThrow({ where: { email: missingPhoto.email }, include: { memberProfile: { include: { credentials: true } } } });
+    expect(imported.memberProfile?.credentials).toEqual([]);
+    expect(imported.memberProfile?.avatarFileId).toBeNull();
     const login = await request(app).post(api + '/auth/otp/request').send({ purpose: 'LOGIN', email: student.email });
     expect(login.status).toBe(200);
     expect(login.body.data.verificationRequired).toBeUndefined();

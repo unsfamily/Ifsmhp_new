@@ -1,12 +1,17 @@
 import { writeAudit } from '../services/audit.service';
 import * as auditLog from '../services/audit-log.service';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
+import multer from 'multer';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import type { ProjectStatus, PublicationStatus, SupportStatus } from '@prisma/client';
+import { env } from '../config';
 import { requireAuth, requireRole, requireVerifiedSession } from '../middleware/auth';
 import { validate } from '../middleware/validate';
+import { ApiError } from '../utils/ApiError';
 import { sendSuccess } from '../utils/apiResponse';
 import { asyncHandler } from '../utils/asyncHandler';
+import { importStudentWorkbook, STUDENT_IMPORT_MAX_BYTES, studentImportTemplate } from '../services/student-import.service';
 import * as service from '../services/platform.service';
 import * as reports from '../services/reports.service';
 import * as supportService from '../services/support.service';
@@ -84,6 +89,52 @@ const inquiryReplyBody = z.object({ text: z.string().min(1).max(8000) });
 
 router.use(requireAuth, requireRole('ADMIN'));
 router.use('/audit-log', requireVerifiedSession);
+
+const studentImportUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: STUDENT_IMPORT_MAX_BYTES, files: 1 },
+});
+const studentImportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  keyGenerator: (req) => req.user?.id ?? 'anonymous',
+  message: { success: false, message: 'Too many student imports. Try again later.', errors: [] },
+});
+const workbookType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function parseStudentImport(uploadMiddleware: RequestHandler): RequestHandler {
+  return (req, res, next) => {
+    uploadMiddleware(req, res, (error) => {
+      if (error instanceof multer.MulterError) {
+        const message = error.code === 'LIMIT_FILE_SIZE'
+          ? 'Upload an Excel file under 1 MB.'
+          : 'Could not process the uploaded file.';
+        next(new ApiError(422, message, [{ field: 'file', message }], { reason: error.code }));
+        return;
+      }
+      next(error);
+    });
+  };
+}
+
+router.get('/students/import-template', studentImportLimiter, asyncHandler(async (_req, res) => {
+  const body = studentImportTemplate();
+  res.setHeader('Content-Type', workbookType);
+  res.setHeader('Content-Disposition', 'attachment; filename="ifsmhp-students.xlsx"');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(body);
+}));
+
+router.post('/students/import', studentImportLimiter, parseStudentImport(studentImportUpload.single('file')), asyncHandler(async (req, res) => {
+  const file = req.file;
+  if (!file || !file.originalname.toLowerCase().endsWith('.xlsx')) {
+    throw ApiError.unprocessable('Choose an Excel workbook (.xlsx).', [{ field: 'file', message: 'Choose an Excel workbook (.xlsx).' }]);
+  }
+  sendSuccess(res, await importStudentWorkbook(file.buffer, req), 'Student import finished');
+}));
 
 router.get('/stats', asyncHandler(async (_req, res) => {
   sendSuccess(res, await service.adminStats(), 'CRO dashboard statistics loaded');
