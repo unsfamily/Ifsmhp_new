@@ -163,7 +163,7 @@ export async function importAwardNomineeWorkbook(workbook: Buffer, req: Request)
       rows.push({ row: source.row, email: normalizeEmail(parsedEmail.data), status: 'created', applicationCode: created.applicationCode });
     } catch (error) {
       if (error instanceof ApiError) {
-        const message = error.errors[0]?.message || error.message;
+        const message = error.statusCode === 409 ? error.message : (error.errors[0]?.message || error.message);
         rows.push(failure(source.row, email, message));
         continue;
       }
