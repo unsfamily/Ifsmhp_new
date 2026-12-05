@@ -10,7 +10,7 @@ import {
 } from '../domain/award-nomination';
 import { isCeremonySlug, type CeremonySlug } from '../domain/ceremony-registration';
 import { writeAudit } from './audit.service';
-import { sendAwardNominationAcknowledgement } from './mail.service';
+import { sendAwardNominationAcknowledgement, sendAwardNomineeNotice } from './mail.service';
 import { verifyRegistrationClaimToken, REGISTRATION_MAX_BYTES } from './registration-documents.service';
 import { ApiError } from '../utils/ApiError';
 import { toCsv } from '../utils/csv';
@@ -218,6 +218,59 @@ export async function getAwardNomination(id: string) {
   return detail;
 }
 
+/**
+ * Emails the nominee that this nomination was received.
+ *
+ * This is not the membership acknowledgement. A successful send is stored on
+ * the nomination, and a later request is refused so the nominee is not mailed twice.
+ */
+export async function emailAwardNominee(id: string, actorId: string) {
+  const row = await prisma.awardNomination.findUnique({ where: { id } });
+  if (!row) throw ApiError.notFound('Nomination not found');
+  if (row.nomineeEmailSentAt) {
+    throw new ApiError(409, 'A nomination notice has already been sent to this nominee');
+  }
+  let emailError: string | undefined;
+  try {
+    await sendAwardNomineeNotice({
+      to: row.nomineeEmail,
+      nomineeName: row.nomineeName,
+      awardName: row.awardName,
+      divisionLabel: awardDivisionLabel(row.division),
+      reference: row.reference,
+    });
+  } catch (error) {
+    emailError = error instanceof Error ? error.message : String(error);
+    logger.error('Award nominee notice failed', { nominationId: row.id });
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    const saved = await tx.awardNomination.update({
+      where: { id: row.id },
+      data: {
+        ...(emailError ? { nomineeEmailError: emailError } : { nomineeEmailSentAt: new Date(), nomineeEmailError: null }),
+        nomineeEmailAttempts: { increment: 1 },
+      },
+    });
+    await writeAudit({
+      actorId,
+      action: 'AwardNominationNomineeEmailed',
+      entity: `AwardNomination ${row.reference}`,
+      entityType: 'AwardNomination',
+      entityId: row.id,
+      outcome: emailError ? 'FAILED' : 'SUCCEEDED',
+      metadata: { channel: 'EMAIL' },
+    }, tx);
+    return saved;
+  });
+  return {
+    emailSent: !emailError,
+    ...(emailError ? { emailError } : {}),
+    nomineeEmailSentAt: updated.nomineeEmailSentAt,
+    nomineeEmailError: updated.nomineeEmailError,
+    nomineeEmailAttempts: updated.nomineeEmailAttempts,
+  };
+}
+
 export async function deleteAwardNomination(id: string, actorId: string) {
   const existing = await prisma.awardNomination.findUnique({ where: { id }, select: { id: true, reference: true } });
   if (!existing) throw ApiError.notFound('Nomination not found');
@@ -242,7 +295,7 @@ export async function deleteAwardNomination(id: string, actorId: string) {
 
 const AWARD_NOMINATION_EXPORT_LIMIT = 10000;
 
-const awardNominationExportHeaders = [
+export const AWARD_NOMINATION_EXPORT_HEADERS = [
   'Reference',
   'Award',
   'Award code',
@@ -356,14 +409,14 @@ export async function exportAwardNominations(query: { ceremony: CeremonySlug; fo
   const day = new Date().toISOString().slice(0, 10);
   switch (query.format) {
     case 'csv': {
-      const columns = awardNominationExportHeaders.map((label, index) => ({ key: String(index), label }));
+      const columns = AWARD_NOMINATION_EXPORT_HEADERS.map((label, index) => ({ key: String(index), label }));
       const csvRows = cells.map((row) => Object.fromEntries(row.map((value, index) => [String(index), value])));
       return { filename: `ifsmhp-award-nominations-${day}.csv`, body: toCsv(columns, csvRows), rows: rows.length, format: 'csv' as const };
     }
     case 'xlsx':
       return {
         filename: `ifsmhp-award-nominations-${day}.xlsx`,
-        body: toExcelSheet('Award nominations', awardNominationExportHeaders, cells),
+        body: toExcelSheet('Award nominations', AWARD_NOMINATION_EXPORT_HEADERS, cells),
         rows: rows.length,
         format: 'xlsx' as const,
       };

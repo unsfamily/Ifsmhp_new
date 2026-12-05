@@ -1,5 +1,6 @@
-import { Award, Download, Eye, Trash2 } from 'lucide-react';
+import { AlertTriangle, Award, Clock3, Download, Eye, Mail, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import Button from '../../components/common/Button';
 import { Card, CardContent, CardHeader } from '../../components/common/Card';
 import Pagination from '../../components/announcements/Pagination';
@@ -53,6 +54,8 @@ export default function AdminAwardNominationsPage() {
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
   const [exportError, setExportError] = useState('');
+  const [emailing, setEmailing] = useState(false);
+  const [emailNotice, setEmailNotice] = useState('');
   const { data, loading, error } = useApiData(
     () => adminApi.awardNominations({ ceremony: 'second-international', page, limit }),
     [reload, page, limit],
@@ -62,6 +65,8 @@ export default function AdminAwardNominationsPage() {
   const openView = async (row: AwardNominationRow) => {
     setView(null);
     setViewError('');
+    setEmailNotice('');
+    setEmailing(false);
     setViewLoading(true);
     try {
       setView(await adminApi.awardNomination(row.id));
@@ -100,6 +105,32 @@ export default function AdminAwardNominationsPage() {
     }
   };
 
+  const sendNomineeEmail = async () => {
+    if (!view || emailing) return;
+    const current = view;
+    setEmailing(true);
+    setEmailNotice('');
+    try {
+      const result = await adminApi.emailAwardNominee(current.id);
+      setView((open) => (open && open.id === current.id ? {
+        ...open,
+        nomineeEmailSentAt: result.nomineeEmailSentAt,
+        nomineeEmailError: result.nomineeEmailError,
+        nomineeEmailAttempts: result.nomineeEmailAttempts,
+      } : open));
+    } catch (caught) {
+      setEmailNotice(normalizeError(caught).message);
+      try {
+        const fresh = await adminApi.awardNomination(current.id);
+        setView((open) => (open && open.id === current.id ? fresh : open));
+      } catch {
+        // The notice already explains why the send did not complete.
+      }
+    } finally {
+      setEmailing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-start gap-3">
@@ -115,6 +146,9 @@ export default function AdminAwardNominationsPage() {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-ink-muted">{loading && !data ? 'Loading award nominations…' : `${data?.pagination.total ?? 0} nomination${data?.pagination.total === 1 ? '' : 's'}`}</p>
+            <p className="mt-1 max-w-xl text-xs text-ink-muted">
+              Export the Excel file, then use Import nominations on <Link to="/admin/members" className="font-medium text-forum-800 underline">Members</Link>. This list stays as it is. Imported nominees wait for approval and are not charged a registration fee. Approving one sends the membership email and certificates. Use View to email the nominee about this nomination. That notice does not approve membership or attach certificates.
+            </p>
             {exportError && <p role="alert" className="mt-1 text-xs text-danger-600">{exportError}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -188,12 +222,39 @@ export default function AdminAwardNominationsPage() {
           <div className="w-full max-w-3xl rounded-2xl bg-paper p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <h2 id="nomination-view-title" className="font-display text-xl font-semibold text-forum-900">{view?.reference ?? 'Award nomination'}</h2>
-              <Button type="button" variant="ghost" size="sm" onClick={() => { setView(null); setViewError(''); setViewLoading(false); }}>Close</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setView(null); setViewError(''); setEmailNotice(''); setEmailing(false); setViewLoading(false); }}>Close</Button>
             </div>
             {viewLoading && <p className="mt-4 text-sm text-ink-muted">Loading nomination…</p>}
             {viewError && <p role="alert" className="mt-4 text-sm text-danger-600">{viewError}</p>}
             {view && (
               <div className="mt-5 space-y-6">
+                {view.nomineeEmailSentAt ? (
+                  <div className="rounded-lg border border-success-600/20 bg-success-100/60 p-4 flex items-start gap-3" role="status">
+                    <Mail className="h-5 w-5 text-success-600 shrink-0" aria-hidden="true" />
+                    <p className="text-sm text-success-600">
+                      Nomination notice emailed to {view.nomineeEmail} on {formatWhen(view.nomineeEmailSentAt)}.
+                    </p>
+                  </div>
+                ) : (
+                  <div className={`rounded-lg border p-4 flex flex-col gap-3 sm:flex-row sm:items-center ${view.nomineeEmailAttempts > 0 ? 'border-brass-500/30 bg-brass-100/50' : 'border-paper-border bg-paper-raised'}`}>
+                    {view.nomineeEmailAttempts > 0
+                      ? <AlertTriangle className="h-5 w-5 shrink-0 text-brass-700" aria-hidden="true" />
+                      : <Mail className="h-5 w-5 shrink-0 text-forum-800" aria-hidden="true" />}
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="font-medium text-forum-900">{view.nomineeEmailAttempts > 0 ? 'Nomination notice not delivered' : 'Email the nominee'}</p>
+                      <p className="mt-0.5 text-ink-muted">
+                        This sends {view.nomineeName} a congratulatory letter for {view.awardName}. It does not approve membership or attach certificates.
+                        {view.nomineeEmailAttempts > 0 ? ` ${view.nomineeEmailAttempts} attempt${view.nomineeEmailAttempts === 1 ? '' : 's'}` : ''}
+                        {view.nomineeEmailError ? `: ${view.nomineeEmailError}` : ''}
+                      </p>
+                      {emailNotice && <p role="alert" className="mt-1 text-danger-600">{emailNotice}</p>}
+                    </div>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { void sendNomineeEmail(); }} disabled={emailing}>
+                      {emailing ? <Clock3 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {emailing ? 'Sending…' : view.nomineeEmailAttempts > 0 ? 'Retry email' : 'Email nominee'}
+                    </Button>
+                  </div>
+                )}
                 <DetailBlock title="Nominee" rows={[
                   { label: 'Name', value: view.nomineeName },
                   { label: 'Email', value: view.nomineeEmail },

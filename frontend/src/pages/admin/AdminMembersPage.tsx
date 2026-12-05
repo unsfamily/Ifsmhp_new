@@ -56,6 +56,42 @@ const statusIconMap: Record<AccountStatusLabel, typeof Clock> = {
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
+type MemberImportKind = 'students' | 'nominations';
+
+function memberImportPlan(kind: MemberImportKind): {
+  bytes: number;
+  tooLarge: string;
+  singular: string;
+  plural: string;
+  pendingNote: string;
+  importRows: (file: File) => Promise<{ rows: StudentImportRow[] }>;
+} {
+  switch (kind) {
+    case 'students':
+      return {
+        bytes: 1024 * 1024,
+        tooLarge: 'Upload an Excel file under 1 MB.',
+        singular: 'student',
+        plural: 'students',
+        pendingNote: 'Each application is pending review.',
+        importRows: adminApi.importStudents,
+      };
+    case 'nominations':
+      return {
+        bytes: 2 * 1024 * 1024,
+        tooLarge: 'Upload an Excel file under 2 MB.',
+        singular: 'nominee',
+        plural: 'nominees',
+        pendingNote: 'Each application is pending review and no registration fee is due.',
+        importRows: adminApi.importAwardNominees,
+      };
+    default: {
+      const unexpected: never = kind;
+      return unexpected;
+    }
+  }
+}
+
 export default function AdminMembersPage() {
   const [search, setSearch] = useState('');
   const [memberIdSearch, setMemberIdSearch] = useState('');
@@ -74,10 +110,11 @@ export default function AdminMembersPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
   const [exportError, setExportError] = useState('');
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<'students' | 'nominations' | null>(null);
   const [importMessage, setImportMessage] = useState('');
   const [importFailed, setImportFailed] = useState(false);
   const importFileRef = useRef<HTMLInputElement>(null);
+  const nominationFileRef = useRef<HTMLInputElement>(null);
 
   // Debounced so typing does not fire a request per keystroke.
   const [debounced, setDebounced] = useState({ search: '', memberIdSearch: '', emailSearch: '', institutionSearch: '', countrySearch: '' });
@@ -123,7 +160,8 @@ export default function AdminMembersPage() {
   }, [debounced, typeFilter, archiveFilter, statusFilter, regFrom, regTo, pageSize]);
 
   const refresh = () => setReloadKey((k) => k + 1);
-  const importStudents = async (file: File | undefined) => {
+  const importWorkbook = async (kind: MemberImportKind, file: File | undefined) => {
+    const plan = memberImportPlan(kind);
     setImportMessage('');
     setImportFailed(false);
     if (!file) return;
@@ -137,32 +175,34 @@ export default function AdminMembersPage() {
       setImportMessage('The spreadsheet is empty.');
       return;
     }
-    if (file.size > 1024 * 1024) {
+    if (file.size > plan.bytes) {
       setImportFailed(true);
-      setImportMessage('Upload an Excel file under 1 MB.');
+      setImportMessage(plan.tooLarge);
       return;
     }
-    setImporting(true);
+    setImporting(kind);
     try {
-      const result = await adminApi.importStudents(file);
+      const result = await plan.importRows(file);
       const created = result.rows.filter((row) => row.status === 'created').length;
       const failed = result.rows.filter((row): row is Extract<StudentImportRow, { status: 'failed' }> => row.status === 'failed');
+      const label = created === 1 ? plan.singular : plan.plural;
       if (created === result.rows.length) {
-        setImportMessage(`Imported ${created} ${created === 1 ? 'student' : 'students'}. Each application is pending review.`);
+        setImportMessage(`Imported ${created} ${label}. ${plan.pendingNote}`);
       } else if (created === 0) {
         setImportFailed(true);
-        setImportMessage(failed[0] ? `No students were imported. ${failed[0].message}` : 'No students were imported.');
+        setImportMessage(failed[0] ? `No ${plan.plural} were imported. ${failed[0].message}` : `No ${plan.plural} were imported.`);
       } else {
         setImportFailed(true);
-        setImportMessage(`Imported ${created} of ${result.rows.length} students. ${failed[0]?.message ?? 'Review the rows that failed.'}`);
+        setImportMessage(`Imported ${created} of ${result.rows.length} ${plan.plural}. ${failed[0]?.message ?? 'Review the rows that failed.'}`);
       }
       if (created > 0) refresh();
     } catch (importError) {
       setImportFailed(true);
       setImportMessage(normalizeError(importError).message);
     } finally {
-      setImporting(false);
-      if (importFileRef.current) importFileRef.current.value = '';
+      setImporting(null);
+      const input = kind === 'students' ? importFileRef.current : nominationFileRef.current;
+      if (input) input.value = '';
     }
   };
   const exportMembers = async (format: 'csv' | 'xlsx') => {
@@ -402,24 +442,36 @@ export default function AdminMembersPage() {
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               ref={importFileRef}
               type="file"
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="sr-only"
               aria-label="Student workbook"
-              onChange={(event) => { void importStudents(event.target.files?.[0]); }}
+              onChange={(event) => { void importWorkbook('students', event.target.files?.[0]); }}
             />
-            <Button variant="outline" size="sm" onClick={() => importFileRef.current?.click()} disabled={exporting !== null || importing || loading}>
+            <input
+              ref={nominationFileRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="sr-only"
+              aria-label="Award nomination workbook"
+              onChange={(event) => { void importWorkbook('nominations', event.target.files?.[0]); }}
+            />
+            <Button variant="outline" size="sm" onClick={() => importFileRef.current?.click()} disabled={exporting !== null || importing !== null || loading}>
               <Upload className="h-3.5 w-3.5" />
-              {importing ? 'Importing…' : 'Import Excel'}
+              {importing === 'students' ? 'Importing…' : 'Import students'}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => { void exportMembers('csv'); }} disabled={exporting !== null || importing || loading}>
+            <Button variant="outline" size="sm" onClick={() => nominationFileRef.current?.click()} disabled={exporting !== null || importing !== null || loading}>
+              <Upload className="h-3.5 w-3.5" />
+              {importing === 'nominations' ? 'Importing…' : 'Import nominations'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => { void exportMembers('csv'); }} disabled={exporting !== null || importing !== null || loading}>
               <Download className="h-3.5 w-3.5" />
               {exporting === 'csv' ? 'Exporting…' : 'Export all CSV'}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => { void exportMembers('xlsx'); }} disabled={exporting !== null || importing || loading}>
+            <Button variant="outline" size="sm" onClick={() => { void exportMembers('xlsx'); }} disabled={exporting !== null || importing !== null || loading}>
               <Download className="h-3.5 w-3.5" />
               {exporting === 'xlsx' ? 'Exporting…' : 'Export all Excel'}
             </Button>

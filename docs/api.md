@@ -138,7 +138,10 @@ All admin routes require an active `ADMIN` session.
 | `GET` | `/admin/reports` | Report definitions |
 | `GET` | `/admin/settings` | Platform settings |
 | `GET` | `/admin/award-nominations` | Saved ceremony nominations for an administrator. See [award nominations](award-nominations.md). |
+| `GET` | `/admin/award-nominations/:id` | One saved nomination, including whether the nominee notice has been sent |
+| `POST` | `/admin/award-nominations/:id/nominee-email` | Email the nominee a nomination notice. Refused after one successful send. See [award nominations](award-nominations.md). |
 | `DELETE` | `/admin/award-nominations/:id` | Remove one nomination and free its award seat |
+| `POST` | `/admin/members/import-award-nominees` | Import the award-nomination Excel export as pending, fee-free membership applications. Nominations are not changed. See [award nominations](award-nominations.md). |
 
 ## Files
 

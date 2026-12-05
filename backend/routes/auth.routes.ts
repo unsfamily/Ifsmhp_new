@@ -1,4 +1,4 @@
-import { referralSchema, fileClaimSchema, waiverReason, paymentReference, hidesAcademicBackground, isRetiredProfessionalType, isSchoolStudent, skipsRegistrationEmailOtp } from '../domain/membership';
+import { referralSchema, fileClaimSchema, waiverReason, paymentReference, hidesAcademicBackground, isAwardNominee, isRetiredProfessionalType, isSchoolStudent, skipsRegistrationEmailOtp } from '../domain/membership';
 import { COMMEMORATIVE_AWARD_LABELS } from '../domain/award-nomination';
 import { securityAudit } from '../services/audit.service';
 import { sendFailure } from '../utils/apiResponse';
@@ -39,7 +39,7 @@ const registerFields = z.object({
   communicationAddress: memberAddressSchema,
   permanentAddress: memberAddressSchema.optional(),
   email: z.string().email('Invalid email format'),
-  professionalType: z.string().trim().min(2).max(120).refine((value) => !isRetiredProfessionalType(value), 'Select a professional type from the list. Others is no longer accepted.'),
+  professionalType: z.string().trim().min(2).max(120).refine((value) => !isRetiredProfessionalType(value), 'Select a professional type from the list. Others is no longer accepted.').refine((value) => !isAwardNominee(value), 'Select a professional type from the list.'),
   institution: z.string().trim().max(200),
   credentials: z.string().trim().max(5000),
   education: z.string().trim().max(5000).optional(),

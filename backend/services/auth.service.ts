@@ -44,6 +44,9 @@ export interface RegisterInput {
   researchInterests: string[];
   country?: string;
   phone?: string;
+  orcid?: string | null;
+  /** Replaces the default application-history note. Used by admin imports. */
+  submissionNote?: string;
   documents: RegistrationDocumentClaim[];
   policyRevision?: number;
   membershipPolicy?: MembershipPolicySnapshot;
@@ -246,6 +249,7 @@ export async function registerApplicant(input: RegisterInput, req: Request) {
         biography: credentials.trim() ? credentials : null,
         communicationAddress: input.communicationAddress ?? null,
         permanentAddress: input.permanentAddress?.trim() || null,
+        orcid: input.orcid?.trim() || null,
         interests: {
           create: interests.map((name) => ({ name })),
         },
@@ -265,7 +269,7 @@ export async function registerApplicant(input: RegisterInput, req: Request) {
         credentialsText: credentials,
         educationText: education,
         researchText: interests.join('\n'),
-        histories: { create: { toStatus: 'PENDING', note: 'Application submitted by applicant' } },
+        histories: { create: { toStatus: 'PENDING', note: input.submissionNote?.trim() || 'Application submitted by applicant' } },
       },
     });
     for (const letter of letters) {

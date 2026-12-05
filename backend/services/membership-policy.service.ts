@@ -5,12 +5,12 @@ import { prisma } from '../config/database';
 import { effectiveSettings } from './settings.service';
 import { writeAudit } from './audit.service';
 import { ApiError } from '../utils/ApiError';
-import { applicationFeeUpiPayment, legacyMembershipPolicy, membershipSettings, manualMemberId, isApplicationFeeExempt, isCollegeStudent, isCvOptional, isRetiredProfessionalType, isSchoolStudent, normalizePaymentReference, paymentReference, type MembershipPolicy, type MembershipPolicySnapshot } from '../domain/membership';
+import { applicationFeeUpiPayment, legacyMembershipPolicy, membershipSettings, manualMemberId, isApplicationFeeExempt, isAwardNominee, isCollegeStudent, isCvOptional, isRetiredProfessionalType, isSchoolStudent, normalizePaymentReference, paymentReference, type MembershipPolicy, type MembershipPolicySnapshot } from '../domain/membership';
 import { REGISTRATION_MAX_BYTES, resolveRegistrationDocuments, verifyRegistrationClaimToken, type RegistrationDocumentClaim } from './registration-documents.service';
 type DB = Prisma.TransactionClient;
 export const policyFor = (value: unknown): MembershipPolicy => value == null ? { ...legacyMembershipPolicy } : membershipSettings.parse(value);
 export const requiredKinds = (p: MembershipPolicy): RegistrationDocumentClaim['kind'][] => (p.requireCredential ? ['CREDENTIAL'] : []);
-export const evidenceKinds = (p: MembershipPolicy, professionalType?: string | null): RegistrationDocumentClaim['kind'][] => requiredKinds(p).filter((kind) => !(kind === 'CV' && isCvOptional(professionalType ?? '')) && !((isSchoolStudent(professionalType ?? '') || isCollegeStudent(professionalType ?? '')) && kind === 'CREDENTIAL'));
+export const evidenceKinds = (p: MembershipPolicy, professionalType?: string | null): RegistrationDocumentClaim['kind'][] => requiredKinds(p).filter((kind) => !(kind === 'CV' && isCvOptional(professionalType ?? '')) && !((isSchoolStudent(professionalType ?? '') || isCollegeStudent(professionalType ?? '') || isAwardNominee(professionalType ?? '')) && kind === 'CREDENTIAL'));
 export async function currentMembershipPolicy(): Promise<MembershipPolicySnapshot> {
   return prisma.$transaction(async tx => ({ values: (await effectiveSettings(tx)).membership, revision: (await tx.settingRevision.findUnique({ where: { section: 'membership' } }))?.revision ?? 0 }));
 }
@@ -29,13 +29,14 @@ export interface RegistrationEvidence {
   paymentScreenshot?: { fileId: string; claimToken: string };
 }
 export async function validateMembershipEvidence(input: RegistrationEvidence, p: MembershipPolicy, db: DB = prisma) {
-  const requiredDocuments = [...evidenceKinds(p, input.professionalType), ...(isCollegeStudent(input.professionalType ?? '') ? [] : ['PHOTO' as const])];
+  const awardNominee = isAwardNominee(input.professionalType ?? '');
+  const requiredDocuments = [...evidenceKinds(p, input.professionalType), ...(isCollegeStudent(input.professionalType ?? '') || awardNominee ? [] : ['PHOTO' as const])];
   const documents = await resolveRegistrationDocuments(input.documents, db, requiredDocuments);
   const referrals = input.referrals ?? [], claims = input.referenceLetters ?? [];
-  const schoolStudent = isSchoolStudent(input.professionalType ?? '');
-  if (!schoolStudent && referrals.length < p.referralCount) throw ApiError.unprocessable('Referrals are required.', [{ field: 'referrals', message: `Provide at least ${p.referralCount} referrals.` }]);
+  const skipsSupportingEvidence = isSchoolStudent(input.professionalType ?? '') || awardNominee;
+  if (!skipsSupportingEvidence && referrals.length < p.referralCount) throw ApiError.unprocessable('Referrals are required.', [{ field: 'referrals', message: `Provide at least ${p.referralCount} referrals.` }]);
   if (new Set(referrals.map(r => r.email.toLowerCase())).size !== referrals.length) throw ApiError.unprocessable('Duplicate referrers.', [{ field: 'referrals', message: 'Use a different email for each referrer.' }]);
-  if (!schoolStudent && claims.length < p.referenceLetterCount) throw ApiError.unprocessable('Reference letters are required.', [{ field: 'referenceLetters', message: `Upload at least ${p.referenceLetterCount} reference letters.` }]);
+  if (!skipsSupportingEvidence && claims.length < p.referenceLetterCount) throw ApiError.unprocessable('Reference letters are required.', [{ field: 'referenceLetters', message: `Upload at least ${p.referenceLetterCount} reference letters.` }]);
   const ids = [...input.documents.map(d => d.fileId), ...claims.map(d => d.fileId), ...(input.paymentScreenshot ? [input.paymentScreenshot.fileId] : [])];
   if (new Set(ids).size !== ids.length) throw ApiError.unprocessable('Each document and letter must use a different file.');
   const letters = [];
@@ -76,10 +77,10 @@ export function approvalProblems(app: Application) {
   // Historical applications were already accepted under the legacy review process.
   if (app.policySnapshot) {
     const kinds = evidenceKinds(p, app.profile.professionalType);
-    const schoolStudent = isSchoolStudent(app.profile.professionalType);
+    const skipsSupportingEvidence = isSchoolStudent(app.profile.professionalType) || isAwardNominee(app.profile.professionalType);
     for (const kind of kinds) if (!app.profile.credentials.some(c => c.credentialType === (kind === 'CV' ? 'CV' : 'Credential') && c.file && !c.file.deletedAt)) problems.push(`Required ${kind === 'CV' ? 'CV' : 'Credentials'} document is missing.`);
-    if (!schoolStudent && (app.referrals.length < p.referralCount || app.referenceLetters.filter(l => !l.file.deletedAt).length < p.referenceLetterCount)) problems.push('Required referral evidence is missing.');
-    const evidenceExpected = kinds.length > 0 || (!schoolStudent && (p.referralCount > 0 || p.referenceLetterCount > 0));
+    if (!skipsSupportingEvidence && (app.referrals.length < p.referralCount || app.referenceLetters.filter(l => !l.file.deletedAt).length < p.referenceLetterCount)) problems.push('Required referral evidence is missing.');
+    const evidenceExpected = kinds.length > 0 || (!skipsSupportingEvidence && (p.referralCount > 0 || p.referenceLetterCount > 0));
     if (evidenceExpected && !app.evidenceReviewedAt) problems.push('Confirm that the required documents and references have been reviewed.');
     if (applicationFeeOutstanding(app, app.profile.professionalType)) {
       problems.push('Record the application fee payment or approve a waiver.');
