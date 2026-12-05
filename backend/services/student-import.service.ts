@@ -82,8 +82,15 @@ function blankRow(cells: string[]): boolean {
   return cells.every((cell) => cell.trim() === '');
 }
 
+function spreadsheetText(value: string): string {
+  const text = value.trim();
+  // The workbook writer prefixes a text marker so Excel does not treat "+91…" as a formula.
+  if (text.startsWith("'") && /^[=+\-@]/.test(text.slice(1))) return text.slice(1);
+  return text;
+}
+
 function rowCells(row: SheetRow): Record<(typeof STUDENT_IMPORT_HEADERS)[number], string> {
-  const cells = STUDENT_IMPORT_HEADERS.map((_, index) => (row.cells[index] ?? '').trim());
+  const cells = STUDENT_IMPORT_HEADERS.map((_, index) => spreadsheetText(row.cells[index] ?? ''));
   return Object.fromEntries(STUDENT_IMPORT_HEADERS.map((header, index) => [header, cells[index] ?? ''])) as Record<(typeof STUDENT_IMPORT_HEADERS)[number], string>;
 }
 
