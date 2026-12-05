@@ -32,5 +32,7 @@ export const hidesAcademicBackground = (professionalType: string) => {
   return type === APPLICATION_FEE_EXEMPT_TYPE || type === SCHOOL_STUDENT_TYPE;
 };
 export const isCvOptional = (professionalType: string) => FEE_EXEMPT_TYPES.has(professionalType.trim());
+/** Keep in sync with backend/domain/membership.ts. College Student applications omit the photograph and credential file. */
+export const isCollegeStudent = (professionalType: string) => professionalType.trim() === APPLICATION_FEE_EXEMPT_TYPE;
 /** Keep in sync with backend/domain/membership.ts. Only the Student category skips the registration email code. */
-export const skipsRegistrationEmailOtp = (professionalType: string) => professionalType.trim() === APPLICATION_FEE_EXEMPT_TYPE;
+export const skipsRegistrationEmailOtp = isCollegeStudent;

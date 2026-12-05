@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users,
   Search,
@@ -26,6 +26,7 @@ import {
   Loader2,
   X,
   Download,
+  Upload,
   SlidersHorizontal,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -33,7 +34,7 @@ import { Card, CardHeader, CardContent } from '../../components/common/Card';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { SelectInput, TextInput } from '../../components/common/Input';
-import { adminApi, type AdminMembersResult, type AccountStatusLabel } from '../../api/admin';
+import { adminApi, type AdminMembersResult, type AccountStatusLabel, type StudentImportRow } from '../../api/admin';
 import { normalizeError } from '../../api/client';
 import { useApiData } from '../../hooks/useApiData';
 
@@ -73,6 +74,10 @@ export default function AdminMembersPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [exporting, setExporting] = useState<'csv' | 'xlsx' | null>(null);
   const [exportError, setExportError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
+  const [importFailed, setImportFailed] = useState(false);
+  const importFileRef = useRef<HTMLInputElement>(null);
 
   // Debounced so typing does not fire a request per keystroke.
   const [debounced, setDebounced] = useState({ search: '', memberIdSearch: '', emailSearch: '', institutionSearch: '', countrySearch: '' });
@@ -118,6 +123,48 @@ export default function AdminMembersPage() {
   }, [debounced, typeFilter, archiveFilter, statusFilter, regFrom, regTo, pageSize]);
 
   const refresh = () => setReloadKey((k) => k + 1);
+  const importStudents = async (file: File | undefined) => {
+    setImportMessage('');
+    setImportFailed(false);
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      setImportFailed(true);
+      setImportMessage('Choose an Excel workbook (.xlsx).');
+      return;
+    }
+    if (file.size === 0) {
+      setImportFailed(true);
+      setImportMessage('The spreadsheet is empty.');
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setImportFailed(true);
+      setImportMessage('Upload an Excel file under 1 MB.');
+      return;
+    }
+    setImporting(true);
+    try {
+      const result = await adminApi.importStudents(file);
+      const created = result.rows.filter((row) => row.status === 'created').length;
+      const failed = result.rows.filter((row): row is Extract<StudentImportRow, { status: 'failed' }> => row.status === 'failed');
+      if (created === result.rows.length) {
+        setImportMessage(`Imported ${created} ${created === 1 ? 'student' : 'students'}. Each application is pending review.`);
+      } else if (created === 0) {
+        setImportFailed(true);
+        setImportMessage(failed[0] ? `No students were imported. ${failed[0].message}` : 'No students were imported.');
+      } else {
+        setImportFailed(true);
+        setImportMessage(`Imported ${created} of ${result.rows.length} students. ${failed[0]?.message ?? 'Review the rows that failed.'}`);
+      }
+      if (created > 0) refresh();
+    } catch (importError) {
+      setImportFailed(true);
+      setImportMessage(normalizeError(importError).message);
+    } finally {
+      setImporting(false);
+      if (importFileRef.current) importFileRef.current.value = '';
+    }
+  };
   const exportMembers = async (format: 'csv' | 'xlsx') => {
     setExporting(format);
     setExportError('');
@@ -349,13 +396,30 @@ export default function AdminMembersPage() {
               )}
             </p>
             {exportError && <p role="alert" className="mt-1 text-xs text-danger-600">{exportError}</p>}
+            {importMessage && (
+              <p role={importFailed ? 'alert' : 'status'} className={`mt-1 text-xs ${importFailed ? 'text-danger-600' : 'text-forum-800'}`}>
+                {importMessage}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => { void exportMembers('csv'); }} disabled={exporting !== null || loading}>
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="sr-only"
+              aria-label="Student workbook"
+              onChange={(event) => { void importStudents(event.target.files?.[0]); }}
+            />
+            <Button variant="outline" size="sm" onClick={() => importFileRef.current?.click()} disabled={exporting !== null || importing || loading}>
+              <Upload className="h-3.5 w-3.5" />
+              {importing ? 'Importing…' : 'Import Excel'}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => { void exportMembers('csv'); }} disabled={exporting !== null || importing || loading}>
               <Download className="h-3.5 w-3.5" />
               {exporting === 'csv' ? 'Exporting…' : 'Export all CSV'}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => { void exportMembers('xlsx'); }} disabled={exporting !== null || loading}>
+            <Button variant="outline" size="sm" onClick={() => { void exportMembers('xlsx'); }} disabled={exporting !== null || importing || loading}>
               <Download className="h-3.5 w-3.5" />
               {exporting === 'xlsx' ? 'Exporting…' : 'Export all Excel'}
             </Button>

@@ -10,10 +10,10 @@ describe('student registration evidence', () => {
     expect(isApplicationFeeExempt('Psychologist')).toBe(false);
   });
 
-  it('keeps credentials for college students and drops them for school students', () => {
+  it('drops credential files for college and school students', () => {
     expect(isApplicationFeeExempt('Student')).toBe(true);
     expect(isCvOptional(STEM_COLLEGE_STUDENT_TYPE)).toBe(true);
-    expect(evidenceKinds(required, 'Student')).toEqual(['CREDENTIAL']);
+    expect(evidenceKinds(required, 'Student')).toEqual([]);
     expect(evidenceKinds(required, STEM_COLLEGE_STUDENT_TYPE)).toEqual(['CREDENTIAL']);
     expect(isSchoolStudent(SCHOOL_STUDENT_TYPE)).toBe(true);
     expect(evidenceKinds(required, SCHOOL_STUDENT_TYPE)).toEqual([]);
@@ -44,5 +44,18 @@ describe('student registration evidence', () => {
       'The professional type Others is no longer accepted, so this application cannot be approved.',
     ]);
     expect(approvalProblems(application as never)).toEqual([]);
+    expect(approvalProblems({
+      ...application,
+      policySnapshot: required,
+      profile: { professionalType: 'Student', credentials: [] },
+      charges: [],
+    } as never)).toEqual([]);
+    expect(approvalProblems({
+      ...application,
+      policySnapshot: { ...required, applicationFeeEnabled: false },
+      evidenceReviewedAt: new Date(),
+      profile: { professionalType: 'Psychologist', credentials: [] },
+      charges: [],
+    } as never)).toEqual(['Required Credentials document is missing.']);
   });
 });

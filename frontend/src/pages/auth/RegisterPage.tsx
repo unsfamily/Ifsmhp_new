@@ -25,7 +25,7 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { hidesAcademicBackground, isApplicationFeeExempt, isSchoolStudent, PROFESSIONAL_TYPES, skipsRegistrationEmailOtp } from '../../domain/membershipFee';
+import { hidesAcademicBackground, isApplicationFeeExempt, isCollegeStudent, isSchoolStudent, PROFESSIONAL_TYPES, skipsRegistrationEmailOtp } from '../../domain/membershipFee';
 import { DISCIPLINARY_AWARD_OPTIONS } from '../../domain/awardNomination';
 import CheckboxDropdown from '../../components/common/CheckboxDropdown';
 import Button from '../../components/common/Button';
@@ -187,9 +187,10 @@ export default function RegisterPage() {
   });
   const professionalType = watch('professionalType') ?? '';
   const schoolStudent = isSchoolStudent(professionalType);
+  const collegeStudent = isCollegeStudent(professionalType);
   const isRequired = (kind: RegistrationDocumentKind) => {
-    if (kind === 'PHOTO') return true;
-    if (schoolStudent || kind === 'CV') return false;
+    if (kind === 'PHOTO') return !collegeStudent;
+    if (schoolStudent || collegeStudent || kind === 'CV') return false;
     return policy?.requireCredential ?? true;
   };
   const paymentRequired = Boolean(policy?.applicationFeeEnabled && professionalType && !isApplicationFeeExempt(professionalType));
@@ -379,7 +380,7 @@ export default function RegisterPage() {
         CREDENTIAL: !isRequired('CREDENTIAL') || current.CREDENTIAL.uploaded
           ? current.CREDENTIAL
           : { ...current.CREDENTIAL, error: 'Upload your Credentials / Certifications / ID Card.' },
-        PHOTO: current.PHOTO.uploaded ? current.PHOTO : { ...current.PHOTO, error: 'Upload your photograph.' },
+        PHOTO: !isRequired('PHOTO') || current.PHOTO.uploaded ? current.PHOTO : { ...current.PHOTO, error: 'Upload your photograph.' },
       }));
       return;
     }
