@@ -28,6 +28,7 @@ vi.mock('../services/mail.service', () => ({
   }),
 }));
 
+import { AWARD_NOMINEE_TYPE } from '../domain/membership';
 import { prisma } from '../config/database';
 import {
   adminMembers,
@@ -353,6 +354,24 @@ describe('admin decisions', () => {
     expect(row.approvalEmailSentAt).not.toBeNull();
     expect(row.approvalEmailError).toBeNull();
     expect(row.approvalEmailAttempts).toBe(1);
+  });
+
+  it('emails an approved award nominee the same acknowledgement and certificates', async () => {
+    const { user, application } = await makeApplicant({ key: 'award-nominee', professionalType: AWARD_NOMINEE_TYPE });
+
+    const result = await approveMember(application.id, adminId);
+    expect(result.emailSent).toBe(true);
+    expect(sentApprovals).toHaveLength(1);
+    expect(sentApprovals[0]).toMatchObject({ email: user.email, memberId: result.memberId });
+    const membershipPdf = Buffer.from(sentApprovals[0]?.certificate?.membership.pdf ?? []);
+    const admissionPdf = Buffer.from(sentApprovals[0]?.certificate?.admission.pdf ?? []);
+    expect(membershipPdf.subarray(0, 4).toString()).toBe('%PDF');
+    expect(admissionPdf.subarray(0, 4).toString()).toBe('%PDF');
+
+    const row = await prisma.membershipApplication.findUniqueOrThrow({ where: { id: application.id } });
+    expect(row.approvalEmailSentAt).not.toBeNull();
+    expect(row.approvalEmailError).toBeNull();
+    expect(await prisma.membershipCharge.count({ where: { applicationId: application.id } })).toBe(0);
   });
 
   it('keeps the member approved when the acknowledgement fails', async () => {

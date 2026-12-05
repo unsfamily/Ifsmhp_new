@@ -323,6 +323,17 @@ export interface AwardNominationDetail extends AwardNominationRow {
   checklistConsent: boolean;
   declaredAt: string;
   createdAt: string;
+  nomineeEmailSentAt: string | null;
+  nomineeEmailError: string | null;
+  nomineeEmailAttempts: number;
+}
+
+export interface AwardNomineeEmailResult {
+  emailSent: boolean;
+  emailError?: string;
+  nomineeEmailSentAt: string | null;
+  nomineeEmailError: string | null;
+  nomineeEmailAttempts: number;
 }
 
 export interface CeremonyRegistrationRow {
@@ -338,6 +349,13 @@ export interface CeremonyRegistrationRow {
   consentAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+async function importMemberWorkbook(path: string, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await apiClient.post<Envelope<{ rows: StudentImportRow[] }>>(path, body, { timeout: 120_000 });
+  return response.data.data;
 }
 
 const get = async (url: string, params?: Record<string, unknown>) => (await apiClient.get<Envelope<unknown>>(url, { params })).data.data;
@@ -357,12 +375,8 @@ export const adminApi = {
     link.click();
     URL.revokeObjectURL(url);
   },
-  importStudents: async (file: File) => {
-    const body = new FormData();
-    body.append('file', file);
-    const response = await apiClient.post<Envelope<{ rows: StudentImportRow[] }>>('/admin/students/import', body, { timeout: 120_000 });
-    return response.data.data;
-  },
+  importStudents: (file: File) => importMemberWorkbook('/admin/students/import', file),
+  importAwardNominees: (file: File) => importMemberWorkbook('/admin/members/import-award-nominees', file),
   exportMembers: async (params?: Record<string, unknown>) => {
     const response = await apiClient.get('/admin/members/export', { params, responseType: 'blob' });
     const disposition = String(response.headers['content-disposition'] ?? '');
@@ -452,6 +466,7 @@ export const adminApi = {
     URL.revokeObjectURL(url);
   },
   awardNomination: (id: string) => get(`/admin/award-nominations/${id}`) as Promise<AwardNominationDetail>,
+  emailAwardNominee: (id: string) => post(`/admin/award-nominations/${id}/nominee-email`) as Promise<AwardNomineeEmailResult>,
   deleteAwardNomination: (id: string) => remove(`/admin/award-nominations/${id}`) as Promise<{ id: string; reference: string }>,
   replyInquiry: (id: string, text: string) => post(`/admin/inquiries/${id}/reply`, { text }),
   gallery: (params?: Record<string, unknown>) => get('/admin/gallery', params),

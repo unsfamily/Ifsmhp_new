@@ -898,6 +898,11 @@ model AwardNomination {
   photoFile                FileObject? @relation("NominationPhoto", fields: [photoFileId], references: [id])
   declaredAt               DateTime
   acknowledgementSentAt    DateTime?
+  /// Notice emailed to the nominee from the nomination dialog. Set only after
+  /// a successful send, so a second notice is refused once this is non-null.
+  nomineeEmailSentAt       DateTime?
+  nomineeEmailError        String?   @db.Text
+  nomineeEmailAttempts     Int       @default(0)
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 

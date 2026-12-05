@@ -92,7 +92,7 @@ function escapeHtml(value: string): string {
  * — the API answered "code sent" while nothing had been sent. A configured
  * transport that fails is a real error, and callers must be able to tell.
  */
-async function deliver(mail: Mail, devFallbackDetail: string): Promise<void> {
+async function deliver(mail: Mail, devFallbackDetail: string, failureMessage?: string): Promise<void> {
   if (!env.mailConfigured) {
     if (env.isProduction) {
       logger.error('Mail is not configured; cannot deliver message', { to: mail.to });
@@ -110,8 +110,8 @@ async function deliver(mail: Mail, devFallbackDetail: string): Promise<void> {
     logger.error('Email delivery failed', { to: mail.to, error: detail });
     throw new ApiError(
       502,
-      "We couldn't send the code to that address. Check it is correct and try again.",
-      [{ field: 'email', message: 'Delivery failed' }],
+      failureMessage ?? "We couldn't send the code to that address. Check it is correct and try again.",
+      failureMessage ? [] : [{ field: 'email', message: 'Delivery failed' }],
       { reason: 'delivery-failed' },
     );
   }
@@ -346,6 +346,58 @@ export async function sendEventEmail(email: string, event: { title: string; date
   const escaped = text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
   await sendConfiguredMail({ from: env.mailFrom, to: email, subject, text, html: `<div style="white-space:pre-wrap;font-family:system-ui">${escaped}</div>` });
   return true;
+}
+
+export interface AwardNomineeNotice {
+  nomineeName: string;
+  awardName: string;
+  divisionLabel: string;
+  reference: string;
+}
+
+const NOMINEE_NOTICE_SIGN_OFF_LINES = [
+  'Best Regards,',
+  'Prof. Suresh Sathyanarayanan',
+  'Chief Research Officer',
+  'IFSMHP',
+] as const;
+
+/** Award title as it should read in the nominee letter, for example "Dr. Amartya Sen Award – Young: Rising Achievers (Emerging Contribution)". */
+export function nomineeAwardTitle(awardName: string, divisionLabel: string): string {
+  const division = divisionLabel.replace(' — ', ': ').trim();
+  return division ? `${awardName} – ${division}` : awardName;
+}
+
+/** Congratulatory nomination letter. It does not confirm membership or attach certificates. */
+export function awardNomineeNoticeContent(input: AwardNomineeNotice): { subject: string; text: string; html: string } {
+  const award = nomineeAwardTitle(input.awardName, input.divisionLabel);
+  const paragraphs = [
+    `Dear ${input.nomineeName},`,
+    'Greetings from the International Forum for Scientists and Mental Health Professionals (IFSMHP)!',
+    `We are pleased to inform you that you have been nominated for the ${award} under the 2nd International IFSMHP Awards 2026.`,
+    'This nomination recognizes your contributions, achievements, and emerging potential in your respective field. We sincerely appreciate your dedication and accomplishments. We are honoured to have you as one of the distinguished nominees for this prestigious international recognition.',
+    'Further details regarding the awards ceremony and related formalities will be communicated to you shortly.',
+    'Congratulations on your nomination!',
+  ];
+  const text = [...paragraphs, NOMINEE_NOTICE_SIGN_OFF_LINES.join('\n')].join('\n\n');
+  const html = [
+    '<div style="font-family:Georgia,serif;max-width:640px;margin:0 auto;padding:24px;color:#17251A;line-height:1.5">',
+    ...paragraphs.map((paragraph) => `<p style="margin:0 0 16px">${escapeHtml(paragraph)}</p>`),
+    `<p style="margin:0">${NOMINEE_NOTICE_SIGN_OFF_LINES.map((line) => escapeHtml(line)).join('<br>')}</p>`,
+    '</div>',
+  ].join('\n');
+  return { subject: `Congratulations on your nomination for the ${input.awardName}`, text, html };
+}
+
+/** Emails the nominee from the nomination dialog. Throws when a configured transport fails. */
+export async function sendAwardNomineeNotice(input: AwardNomineeNotice & { to: string }): Promise<void> {
+  const { to, ...notice } = input;
+  const content = awardNomineeNoticeContent(notice);
+  await deliver(
+    { to, ...content },
+    `award nomination notice ${input.reference}`,
+    'The nomination notice could not be sent. Try again.',
+  );
 }
 
 /** Tells the nominator the submission was saved. Does not repeat the nomination text. */

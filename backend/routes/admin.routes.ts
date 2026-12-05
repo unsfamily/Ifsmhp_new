@@ -11,6 +11,7 @@ import { validate } from '../middleware/validate';
 import { ApiError } from '../utils/ApiError';
 import { sendSuccess } from '../utils/apiResponse';
 import { asyncHandler } from '../utils/asyncHandler';
+import { importAwardNomineeWorkbook, AWARD_NOMINEE_IMPORT_MAX_BYTES } from '../services/award-nominee-import.service';
 import { importStudentWorkbook, STUDENT_IMPORT_MAX_BYTES, studentImportTemplate } from '../services/student-import.service';
 import * as service from '../services/platform.service';
 import * as reports from '../services/reports.service';
@@ -105,12 +106,12 @@ const studentImportLimiter = rateLimit({
 });
 const workbookType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-function parseStudentImport(uploadMiddleware: RequestHandler): RequestHandler {
+function parseStudentImport(uploadMiddleware: RequestHandler, tooLarge = 'Upload an Excel file under 1 MB.'): RequestHandler {
   return (req, res, next) => {
     uploadMiddleware(req, res, (error) => {
       if (error instanceof multer.MulterError) {
         const message = error.code === 'LIMIT_FILE_SIZE'
-          ? 'Upload an Excel file under 1 MB.'
+          ? tooLarge
           : 'Could not process the uploaded file.';
         next(new ApiError(422, message, [{ field: 'file', message }], { reason: error.code }));
         return;
@@ -134,6 +135,38 @@ router.post('/students/import', studentImportLimiter, parseStudentImport(student
     throw ApiError.unprocessable('Choose an Excel workbook (.xlsx).', [{ field: 'file', message: 'Choose an Excel workbook (.xlsx).' }]);
   }
   sendSuccess(res, await importStudentWorkbook(file.buffer, req), 'Student import finished');
+}));
+
+const awardNomineeImportUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: AWARD_NOMINEE_IMPORT_MAX_BYTES, files: 1 },
+});
+const awardNomineeImportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  keyGenerator: (req) => req.user?.id ?? 'anonymous',
+  message: { success: false, message: 'Too many nomination imports. Try again later.', errors: [] },
+});
+
+router.post('/members/import-award-nominees', awardNomineeImportLimiter, parseStudentImport(awardNomineeImportUpload.single('file'), 'Upload an Excel file under 2 MB.'), asyncHandler(async (req, res) => {
+  const file = req.file;
+  if (!file || !file.originalname.toLowerCase().endsWith('.xlsx')) {
+    throw ApiError.unprocessable('Choose an Excel workbook (.xlsx).', [{ field: 'file', message: 'Choose an Excel workbook (.xlsx).' }]);
+  }
+  const result = await importAwardNomineeWorkbook(file.buffer, req);
+  const created = result.rows.filter((row) => row.status === 'created').length;
+  await writeAudit({
+    actorId: req.user!.id,
+    action: 'AwardNomineeImported',
+    entity: 'Award nominee import',
+    entityType: 'MembershipApplication',
+    outcome: 'SUCCEEDED',
+    metadata: { rows: result.rows.length, count: created },
+  });
+  sendSuccess(res, result, 'Award nominee import finished');
 }));
 
 router.get('/stats', asyncHandler(async (_req, res) => {

@@ -163,7 +163,8 @@ export function toExcelSheet(sheetName: string, headers: string[], rows: unknown
 const MAX_ZIP_ENTRIES = 32;
 const MAX_ENTRY_BYTES = 2 * 1024 * 1024;
 const MAX_WORKBOOK_TEXT_BYTES = 4 * 1024 * 1024;
-const MAX_SHEET_COLUMNS = 32;
+// The award-nomination export uses 45 columns. Keep the reader able to open that workbook.
+const MAX_SHEET_COLUMNS = 48;
 const inflateLimit: ZlibOptions = { maxOutputLength: MAX_ENTRY_BYTES };
 
 /** A workbook this importer will not read. The message is safe to show. */

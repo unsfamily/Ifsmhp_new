@@ -9,10 +9,14 @@ import { sha256, signAccessToken } from '../utils/security';
 
 vi.mock('../services/mail.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/mail.service')>();
-  return { ...actual, sendAwardNominationAcknowledgement: vi.fn(async () => true) };
+  return {
+    ...actual,
+    sendAwardNominationAcknowledgement: vi.fn(async () => true),
+    sendAwardNomineeNotice: vi.fn(async () => undefined),
+  };
 });
 
-import { sendAwardNominationAcknowledgement } from '../services/mail.service';
+import { awardNomineeNoticeContent, sendAwardNominationAcknowledgement, sendAwardNomineeNotice } from '../services/mail.service';
 
 const app = createApp();
 const prefix = `award-${randomUUID().slice(0, 8)}`;
@@ -345,6 +349,95 @@ describe('award nomination', () => {
     expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'DISTINGUISHED_FELLOWS')).toMatchObject({ closed: true, used: 2, limit: 1 });
     expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'EXCELLENCE')).toMatchObject({ closed: false, used: 0 });
     expect((await request(app).get('/api/v1/public/awards/other-ceremony/nomination-availability')).status).toBe(404);
+  });
+
+  it('writes the nominee congratulation with the award and division', () => {
+    const notice = awardNomineeNoticeContent({
+      nomineeName: 'Kanishk Tiwari',
+      awardName: 'Dr. Amartya Sen Award',
+      divisionLabel: 'Young — Rising Achievers (Emerging Contribution)',
+      reference: 'AWD-2026-NOTICE',
+    });
+    expect(notice.subject).toBe('Congratulations on your nomination for the Dr. Amartya Sen Award');
+    expect(notice.text).toContain('Dear Kanishk Tiwari,');
+    expect(notice.text).toContain('Greetings from the International Forum for Scientists and Mental Health Professionals (IFSMHP)!');
+    expect(notice.text).toContain('Dr. Amartya Sen Award – Young: Rising Achievers (Emerging Contribution)');
+    expect(notice.text).toContain('under the 2nd International IFSMHP Awards 2026.');
+    expect(notice.text).toContain('Congratulations on your nomination!');
+    expect(notice.text).toContain('Prof. Suresh Sathyanarayanan\nChief Research Officer\nIFSMHP');
+    expect(notice.text).not.toContain('AWD-2026-NOTICE');
+    expect(notice.text).not.toMatch(/Member ID|certificate/i);
+
+    const escaped = awardNomineeNoticeContent({
+      nomineeName: 'Ada <Nominee>',
+      awardName: 'Dr. Amartya Sen Award',
+      divisionLabel: '',
+      reference: 'AWD-2026-NOTICE',
+    });
+    expect(escaped.text).toContain('nominated for the Dr. Amartya Sen Award under the');
+    expect(escaped.text).not.toContain(' – ');
+    expect(escaped.html).toContain('Ada &lt;Nominee&gt;');
+    expect(escaped.html).not.toContain('Ada <Nominee>');
+  });
+
+  it('emails the nominee once from the nomination and retries only after a failure', async () => {
+    const email = `${prefix}-notice@example.test`;
+    const privateStatement = `Private nomination statement ${prefix}`;
+    const created = await request(app).post(path).send(await valid({
+      nomineeEmail: email,
+      awardCode: 'AMARTYA_SEN',
+      division: 'RISING_ACHIEVERS',
+      statement: privateStatement,
+    }));
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    const row = await prisma.awardNomination.findFirstOrThrow({ where: { nomineeEmailNormalized: email, awardCode: 'AMARTYA_SEN' } });
+    vi.mocked(sendAwardNomineeNotice).mockClear();
+
+    const anonymous = await request(app).post(`${adminPath}/${row.id}/nominee-email`);
+    const member = await request(app).post(`${adminPath}/${row.id}/nominee-email`).set('Authorization', `Bearer ${memberToken}`);
+    expect(anonymous.status).toBe(401);
+    expect(member.status).toBe(403);
+    expect(sendAwardNomineeNotice).not.toHaveBeenCalled();
+
+    vi.mocked(sendAwardNomineeNotice).mockRejectedValueOnce(new Error('smtp refused the nomination notice'));
+    const failed = await request(app).post(`${adminPath}/${row.id}/nominee-email`).set('Authorization', `Bearer ${adminToken}`);
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    expect(failed.headers['cache-control']).toBe('no-store');
+    expect(failed.body.data).toMatchObject({
+      emailSent: false,
+      emailError: 'smtp refused the nomination notice',
+      nomineeEmailSentAt: null,
+      nomineeEmailError: 'smtp refused the nomination notice',
+      nomineeEmailAttempts: 1,
+    });
+    expect(JSON.stringify(failed.body)).not.toContain(privateStatement);
+    expect(JSON.stringify(failed.body)).not.toContain(email);
+
+    const sent = await request(app).post(`${adminPath}/${row.id}/nominee-email`).set('Authorization', `Bearer ${adminToken}`);
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(sent.body.data.emailSent).toBe(true);
+    expect(sent.body.data.nomineeEmailSentAt).toEqual(expect.any(String));
+    expect(sent.body.data.nomineeEmailError).toBeNull();
+    expect(sent.body.data.nomineeEmailAttempts).toBe(2);
+    expect(sendAwardNomineeNotice).toHaveBeenCalledTimes(2);
+    expect(sendAwardNomineeNotice).toHaveBeenLastCalledWith({
+      to: email,
+      nomineeName,
+      awardName: 'Dr. Amartya Sen Award',
+      divisionLabel: 'Young — Rising Achievers (Emerging Contribution)',
+      reference: row.reference,
+    });
+
+    const duplicate = await request(app).post(`${adminPath}/${row.id}/nominee-email`).set('Authorization', `Bearer ${adminToken}`);
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.message).toBe('A nomination notice has already been sent to this nominee');
+    expect(sendAwardNomineeNotice).toHaveBeenCalledTimes(2);
+
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityId: row.id, action: 'AwardNominationNomineeEmailed', outcome: 'SUCCEEDED' } });
+    const auditText = JSON.stringify(audit);
+    expect(auditText).not.toContain(email);
+    expect(auditText).not.toContain(privateStatement);
+    expect(audit.metadata).toEqual({ channel: 'EMAIL' });
   });
 
   it('returns a safe error and keeps the email out of logs when saving fails', async () => {

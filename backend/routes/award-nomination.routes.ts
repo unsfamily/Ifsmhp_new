@@ -12,7 +12,7 @@ import {
 import { requireAuth, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { writeAudit } from '../services/audit.service';
-import { awardNominationAvailability, deleteAwardNomination, exportAwardNominations, getAwardNomination, listAwardNominations, submitAwardNomination } from '../services/award-nomination.service';
+import { awardNominationAvailability, deleteAwardNomination, emailAwardNominee, exportAwardNominations, getAwardNomination, listAwardNominations, submitAwardNomination } from '../services/award-nomination.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendSuccess } from '../utils/apiResponse';
 
@@ -86,6 +86,14 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     sendSuccess(res, await getAwardNomination(req.params.id ?? ''), 'Award nomination');
+  }),
+);
+adminRouter.post(
+  '/:id/nominee-email',
+  validate({ params: nominationIdParams }),
+  asyncHandler(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    sendSuccess(res, await emailAwardNominee(req.params.id ?? '', req.user!.id), 'Nomination notice');
   }),
 );
 adminRouter.delete(
