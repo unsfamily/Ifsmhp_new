@@ -33,9 +33,9 @@ const awardLabel = z.enum(COMMEMORATIVE_AWARD_LABELS, { errorMap: () => ({ messa
 
 const studentRow = z.object({
   first_name: memberNameSchema,
-  last_name: memberNameSchema,
+  last_name: z.string().trim().max(59, 'Name must be 59 characters or fewer.'),
   email: z.string().trim().email('Enter a valid email address'),
-  phone: z.string().trim().min(7, 'Enter a valid phone number').max(40, 'Phone number must be 40 characters or fewer'),
+  phone: z.string().trim().max(40, 'Phone number must be 40 characters or fewer').refine((value) => value.length === 0 || value.length >= 7, 'Enter a valid phone number'),
   professional_type: z.string().trim().refine((value) => value === 'Student', 'Only Student rows can be imported.'),
   organization: z.string().trim().min(2, 'Type of Professional Organization / Independent Professionals is required').max(200),
   photo_path: z.string(),
@@ -141,13 +141,14 @@ export async function importStudentWorkbook(workbook: Buffer, req: Request): Pro
       continue;
     }
     const awards = [parsed.data.award_1, parsed.data.award_2].filter((award): award is (typeof COMMEMORATIVE_AWARD_LABELS)[number] => awardLabel.safeParse(award).success);
+    const lastName = parsed.data.last_name;
     try {
       const created = await registerApplicant({
         firstName: parsed.data.first_name,
-        lastName: parsed.data.last_name,
-        fullName: `${parsed.data.first_name} ${parsed.data.last_name}`,
+        ...(lastName ? { lastName } : {}),
+        fullName: lastName ? `${parsed.data.first_name} ${lastName}` : parsed.data.first_name,
         email: normalizeEmail(parsed.data.email),
-        phone: parsed.data.phone,
+        ...(parsed.data.phone ? { phone: parsed.data.phone } : {}),
         professionalType: 'Student',
         institution: parsed.data.organization,
         communicationAddress: parsed.data.address,

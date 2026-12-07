@@ -114,8 +114,13 @@ afterAll(async () => {
 describe('student spreadsheet import', () => {
   it('creates a pending Student from the sample columns and reports the other rows', async () => {
     const email = `${prefix}good@example.test`;
+    const noLastName = `${prefix}nolast@example.test`;
+    const noPhone = `${prefix}nophone@example.test`;
     const file = workbook([
       studentRow(email),
+      studentRow(noLastName, { first_name: 'Only', last_name: '' }),
+      studentRow(noPhone, { phone: '' }),
+      studentRow(`${prefix}shortphone@example.test`, { phone: '12345' }),
       studentRow(`${prefix}award@example.test`, { award_1: 'Not an award', award_2: '' }),
       studentRow(email.toUpperCase()),
       studentRow(`${prefix}terms@example.test`, { terms_accepted: 'no' }),
@@ -124,17 +129,25 @@ describe('student spreadsheet import', () => {
     const imported = await request(app).post(`${api}/admin/students/import`).set('Authorization', `Bearer ${token}`).attach('file', file, { filename: 'students.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     expect(imported.status).toBe(200);
     expect(imported.headers['set-cookie']).toBeUndefined();
-    expect(imported.body.data.rows.map((row: { status: string }) => row.status)).toEqual(['created', 'failed', 'failed', 'failed', 'failed']);
-    expect(imported.body.data.rows[1].message).toContain('commemorative award');
-    expect(imported.body.data.rows[2].message).toContain('spreadsheet');
-    expect(imported.body.data.rows[3].message).toContain('terms');
-    expect(imported.body.data.rows[4].message).toContain('Only Student');
+    expect(imported.body.data.rows.map((row: { status: string }) => row.status)).toEqual(['created', 'created', 'created', 'failed', 'failed', 'failed', 'failed', 'failed']);
+    expect(imported.body.data.rows[3].message).toContain('valid phone');
+    expect(imported.body.data.rows[4].message).toContain('commemorative award');
+    expect(imported.body.data.rows[5].message).toContain('spreadsheet');
+    expect(imported.body.data.rows[6].message).toContain('terms');
+    expect(imported.body.data.rows[7].message).toContain('Only Student');
     expect(imported.body.data.rows[0].applicationCode).toEqual(expect.any(String));
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { email },
       include: { memberProfile: { include: { credentials: true, interests: true } }, membershipApplication: true },
     });
+    expect(user.fullName).toBe('Test Student');
+    expect(user.lastName).toBe('Student');
+    const singleName = await prisma.user.findUniqueOrThrow({ where: { email: noLastName } });
+    expect(singleName).toMatchObject({ fullName: 'Only', firstName: 'Only', lastName: null, role: 'APPLICANT', status: 'PENDING' });
+    const withoutPhone = await prisma.user.findUniqueOrThrow({ where: { email: noPhone }, include: { memberProfile: true } });
+    expect(withoutPhone).toMatchObject({ fullName: 'Test Student', lastName: 'Student', role: 'APPLICANT', status: 'PENDING' });
+    expect(withoutPhone.memberProfile?.phone).toBeNull();
     expect(user.role).toBe('APPLICANT');
     expect(user.status).toBe('PENDING');
     expect(user.memberProfile?.professionalType).toBe('Student');
@@ -148,7 +161,7 @@ describe('student spreadsheet import', () => {
     expect(JSON.stringify(user)).not.toContain('uploads/photos');
     expect(JSON.stringify(user)).not.toContain('uploads/documents');
     expect(JSON.stringify(user)).not.toContain('free-text research-interests');
-    expect(await prisma.user.count({ where: { email: { in: [`${prefix}award@example.test`, `${prefix}terms@example.test`, `${prefix}other@example.test`] } } })).toBe(0);
+    expect(await prisma.user.count({ where: { email: { in: [`${prefix}award@example.test`, `${prefix}terms@example.test`, `${prefix}other@example.test`, `${prefix}shortphone@example.test`] } } })).toBe(0);
 
     const approved = await request(app).post(`${api}/admin/members/${user.membershipApplication!.id}/approve`).set('Authorization', `Bearer ${token}`).send({});
     expect(approved.status).toBe(200);
