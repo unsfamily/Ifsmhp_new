@@ -82,13 +82,79 @@ export type CeremonyProgramme = {
 };
 
 export const CEREMONY_EVENT_DATE = '26 December 2026';
-/** ISO-8601 with Asia/Kolkata offset — required for Schema.org / Google Event rich results. */
+/** Ceremony start, Asia/Kolkata. Registration opens earlier; see ceremonyDaySchedule. */
 export const CEREMONY_START_ISO = '2026-12-26T09:00:00+05:30';
-export const CEREMONY_END_ISO = '2026-12-26T18:00:00+05:30';
+/** Official programme concludes at 15:00 IST. */
+export const CEREMONY_END_ISO = '2026-12-26T15:00:00+05:30';
 export const CEREMONY_DATE_ISO = '2026-12-26';
 export const CEREMONY_PAGE_TITLE = 'Second International IFSMHP Awards 2026';
 export const CEREMONY_VENUE = 'A.R. Shaikh Assembly Hall (Azam Campus)';
 export const CEREMONY_ADDRESS = 'Azam Campus, 2390 K.B. Hidayatullah Road, New Modikhana, Camp, Pune, Maharashtra 411001';
+export const CEREMONY_PROGRAMME_PDF = '/ifsmhp-awards-2026-programme.pdf';
+
+export type CeremonyScheduleItem = {
+  time: string;
+  title: string;
+};
+
+export type CeremonyScheduleBlock = {
+  numeral: string;
+  title: string;
+  items: CeremonyScheduleItem[];
+};
+
+/** Official run of show for 26 December 2026. Wording follows the printed programme. */
+export const ceremonyDaySchedule: CeremonyScheduleBlock[] = [
+  {
+    numeral: 'I',
+    title: 'Inaugural ceremony',
+    items: [
+      { time: '08:00 – 09:00 AM', title: 'Registration and reception' },
+      { time: '09:00 – 09:05 AM', title: 'Invocation and prayer' },
+      { time: '09:05 – 09:25 AM', title: 'Felicitation of dignitaries and ceremonial lighting of the lamp' },
+      { time: '09:25 – 09:40 AM', title: 'Welcome and inaugural address — Chief Research Officer' },
+      { time: '09:40 – 09:50 AM', title: 'Chief Advisor address' },
+      { time: '09:50 – 10:05 AM', title: 'Chief Guest and Guests of Honour addresses' },
+    ],
+  },
+  {
+    numeral: 'II',
+    title: 'Exclusive technology launch',
+    items: [
+      { time: '10:05 – 10:30 AM', title: 'UNS Frequency Therapy Technology Device Launch' },
+    ],
+  },
+  {
+    numeral: 'III',
+    title: 'Awards and recognition',
+    items: [
+      { time: '10:30 – 10:50 AM', title: 'Four Lifetime Achievement Gold Medal Awards' },
+      { time: '10:50 – 11:50 AM', title: 'Senior — Distinguished Fellows Awards (Lifetime Contribution)' },
+      { time: '11:50 AM – 12:00 PM', title: 'Business Profiling Platform Launch' },
+      { time: '12:00 – 12:45 PM', title: 'Second Recognition Division Awards' },
+      { time: '12:45 – 01:30 PM', title: 'Lunch and professional networking' },
+    ],
+  },
+  {
+    numeral: 'IV',
+    title: 'Platform launch and awards',
+    items: [
+      { time: '01:30 – 01:40 PM', title: '1Home1Scientist Platform Launch' },
+      { time: '01:40 – 02:35 PM', title: 'Third Recognition Division Awards' },
+    ],
+  },
+  {
+    numeral: 'V',
+    title: 'Valedictory ceremony',
+    items: [
+      { time: '02:35 – 02:40 PM', title: 'Vote of thanks' },
+      { time: '02:40 – 02:50 PM', title: 'Official group photography' },
+      { time: '02:50 – 02:55 PM', title: 'Contingency time' },
+      { time: '02:55 – 03:00 PM', title: 'National Anthem and formal conclusion' },
+      { time: '03:00 PM', title: 'Programme concludes' },
+    ],
+  },
+];
 
 export const ceremonyProgramme: CeremonyProgramme = {
   kicker: 'Official notification',
