@@ -111,7 +111,7 @@ export function awardsCeremonySchemaOrg(origin?: string) {
     '@type': 'Event',
     name: CEREMONY_PAGE_TITLE,
     description:
-      'The Second International IFSMHP Awards Ceremony recognises 75 recipients across scientific, literary, and social disciplines at Azam Campus, Pune. Nomination is separate from membership.',
+      'The Second International IFSMHP Awards Ceremony recognises 75 recipients across scientific, literary, and social disciplines at Azam Campus, Pune. Registration opens at 8:00 AM and the ceremony runs from 9:00 AM to 3:00 PM IST. Nomination is separate from membership.',
     startDate: CEREMONY_START_ISO,
     endDate: CEREMONY_END_ISO,
     eventStatus: 'https://schema.org/EventScheduled',

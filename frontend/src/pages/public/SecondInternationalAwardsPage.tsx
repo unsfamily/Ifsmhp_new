@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
-import { ArrowRight, Award, CalendarDays, CheckCircle2, ExternalLink, Info, MapPin, Presentation, UserRound, Users } from 'lucide-react';
+import { ArrowRight, Award, CalendarDays, CheckCircle2, Clock, ExternalLink, Info, MapPin, Presentation, UserRound, Users } from 'lucide-react';
 import Button from '../../components/common/Button';
+import CeremonyDaySchedule from '../../components/awards/CeremonyDaySchedule';
 import CeremonyRegistrationQr from '../../components/awards/CeremonyRegistrationQr';
 import PreviousAwardPhotos from '../../components/awards/PreviousAwardPhotos';
 import { AwardsCeremonyJsonLd } from '../../components/events/EventJsonLd';
@@ -145,6 +146,19 @@ export default function SecondInternationalAwardsPage() {
                   </div>
                 </div>
                 <div className="flex gap-4 py-5">
+                  <Clock className="mt-0.5 h-5 w-5 shrink-0 text-brass-600" aria-hidden="true" />
+                  <div>
+                    <dt className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">Programme</dt>
+                    <dd className="mt-1 font-medium text-forum-900">Registration 8:00 AM</dd>
+                    <dd className="mt-1 text-sm leading-relaxed text-ink-muted">Ceremony 9:00 AM – 3:00 PM IST</dd>
+                    <dd className="mt-2">
+                      <a href="#ceremony-programme" className="text-sm font-medium text-forum-700 hover:text-forum-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forum-600 focus-visible:ring-offset-2">
+                        View the programme
+                      </a>
+                    </dd>
+                  </div>
+                </div>
+                <div className="flex gap-4 py-5">
                   <Award className="mt-0.5 h-5 w-5 shrink-0 text-brass-600" aria-hidden="true" />
                   <div>
                     <dt className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">Nomination</dt>
@@ -171,6 +185,8 @@ export default function SecondInternationalAwardsPage() {
           </div>
         </div>
       </section>
+
+      <CeremonyDaySchedule />
 
       <EvenSection>
         <div className="max-w-2xl">
