@@ -1424,6 +1424,167 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Milestone welcome: a ceremonial seal, not a thin notice strip. */
+.research-brains-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 42% 130% at 84% 50%, rgb(245 235 203 / 28%), transparent 68%),
+    linear-gradient(105deg, #1e3e88 0%, #3556a5 62%, #4d6bb8 100%);
+}
+
+.research-brains-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, #8a6930, #f5ebcb 46%, #c39d49);
+}
+
+.research-brains-banner::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #6e5328, #f5ebcb 48%, #c39d49 72%, #6e5328);
+}
+
+.research-brains-banner-inner {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 1.15rem;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1.15rem 6.5rem 1.3rem 1.25rem;
+}
+
+.research-brains-kicker {
+  margin: 0;
+  color: #f5ebcb;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.research-brains-title {
+  margin: 0.35rem 0 0;
+  max-width: 18ch;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: clamp(1.55rem, 2.2vw, 2.15rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.research-brains-thanks {
+  margin: 0.55rem 0 0;
+  max-width: 38rem;
+  color: #eef2fb;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.research-brains-sign {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.7rem 0 0;
+  color: #f5ebcb;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.research-brains-sign::before {
+  content: '';
+  width: 2.25rem;
+  height: 2px;
+  background: #c39d49;
+}
+
+.research-brains-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 8.5rem;
+  height: 8.5rem;
+  margin: 0;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 50% 40%, #1e3e88 0%, #012559 70%);
+  box-shadow:
+    inset 0 0 0 2px #f5ebcb,
+    0 0 0 10px rgb(195 157 73 / 22%),
+    0 22px 48px rgb(0 23 56 / 48%);
+}
+
+.research-brains-seal::before,
+.research-brains-seal::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border: 1px solid rgb(245 235 203 / 70%);
+  border-radius: inherit;
+  animation: research-brains-ring 3.6s ease-out infinite;
+}
+
+.research-brains-seal::after {
+  animation-delay: 1.8s;
+}
+
+.research-brains-seal-value {
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 2.05rem;
+  font-weight: 650;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: #f5ebcb;
+  font-variant-numeric: tabular-nums;
+}
+
+.research-brains-seal-label {
+  margin-top: 0.4rem;
+  color: #ebd89a;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@keyframes research-brains-ring {
+  0% { transform: scale(0.94); opacity: 0.75; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+@media (min-width: 1024px) {
+  .research-brains-banner-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2rem;
+    padding: 1.35rem 11rem 1.5rem 1.5rem;
+  }
+
+  .research-brains-title {
+    max-width: none;
+  }
+
+  .research-brains-seal {
+    width: 9.75rem;
+    height: 9.75rem;
+  }
+
+  .research-brains-seal-value {
+    font-size: 2.35rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-stats-card {
     opacity: 1 !important;
@@ -1453,7 +1614,9 @@
   .home-globe-points,
   .home-globe-orbit,
   .home-globe-connectors path,
-  .home-globe-label {
+  .home-globe-label,
+  .research-brains-seal::before,
+  .research-brains-seal::after {
     animation: none !important;
   }
 

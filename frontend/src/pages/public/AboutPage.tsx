@@ -15,7 +15,7 @@ import Button from '../../components/common/Button';
 import aboutBackgroundImage from '../../assets/images/about.webp';
 
 const impactStats = [
-  { value: '277', label: 'Current Members Worldwide', icon: Users },
+  { value: '1,000+', label: 'Active Members Worldwide', icon: Users },
   { value: '89', label: 'Research Projects Supported', icon: FileText },
   { value: '156', label: 'Papers Published', icon: BookOpenCheck },
   { value: '47', label: 'Funding Grants Awarded', icon: DollarSign },
@@ -196,11 +196,11 @@ export default function AboutPage() {
             </div>
             <div>
               <h3 className="text-lg font-semibold text-forum-900">
-                Target: 1,000 Members by End of 2027
+                1,000+ research brains united
               </h3>
               <p className="mt-1 text-ink-muted">
-                We're actively growing our community of scientists and mental health
-                professionals to create an even greater impact on a global scale.
+                Active members have carried IFSMHP past one thousand. The community
+                of scientists and mental health professionals continues to grow.
               </p>
             </div>
           </div>
@@ -318,14 +318,14 @@ export default function AboutPage() {
               Our Impact
             </span>
             <h2 className="mt-3 font-display text-3xl font-semibold text-forum-900 sm:text-4xl">
-              277 Current Members Worldwide
+              1,000+ Active Members Worldwide
             </h2>
             <div className="mt-6 space-y-5 text-ink-muted leading-relaxed">
               <p>
                 Research Projects Supported<br/>
                 Papers Published<br/>
                 Funding Grants Awarded<br/>
-                Target: 1,000 Members by End of 2027
+                1,000+ research brains united
               </p>
               
             </div>

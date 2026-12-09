@@ -438,7 +438,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      <Section bg="paper" className="-mt-8 sm:-mt-12">
+      <ResearchBrainsWelcome />
+
+      <Section bg="paper">
         <HomeStatistics />
       </Section>
 
@@ -529,11 +531,12 @@ export default function HomePage() {
               Our Vision
             </h3>
             <p className="mt-4 leading-relaxed text-ink-muted">
-              By the end of 2027, we aim to build a community of{' '}
-              <strong className="text-forum-700">1,000 scientists and mental health
-              professionals</strong> who regularly contribute scientific views and
-              opinions through research papers, symposia, and collaborative initiatives
-              on products and services at the international level.
+              More than{' '}
+              <strong className="text-forum-700">1,000 research brains</strong> are
+              now united in IFSMHP. Scientists and mental health professionals
+              contribute scientific views and opinions through research papers,
+              symposia, and collaborative initiatives on products and services at
+              the international level.
             </p>
           </div>
 
@@ -632,6 +635,30 @@ function MemberBenefitsNetwork({ benefits }: { benefits: typeof memberBenefits }
         </article>
       ))}
     </div>
+  );
+}
+
+function ResearchBrainsWelcome() {
+  return (
+    <section aria-labelledby="research-brains-welcome" className="research-brains-banner">
+      <div className="research-brains-banner-inner">
+        <div className="research-brains-copy">
+          <p className="research-brains-kicker">Welcome</p>
+          <h2 id="research-brains-welcome" className="research-brains-title">
+            Research Brains United
+          </h2>
+          <p className="research-brains-thanks">
+            A heartfelt thank you for your incredible support, encouragement, and contribution.
+          </p>
+          <p className="research-brains-sign">Chief Research Officer</p>
+        </div>
+        <p className="research-brains-seal">
+          <span className="sr-only">More than 1,000 research brains</span>
+          <span className="research-brains-seal-value" aria-hidden="true">1,000+</span>
+          <span className="research-brains-seal-label" aria-hidden="true">Research brains</span>
+        </p>
+      </div>
+    </section>
   );
 }
 
