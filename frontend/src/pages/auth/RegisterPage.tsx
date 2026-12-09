@@ -512,7 +512,7 @@ export default function RegisterPage() {
                   Apply for IFSMHP Membership
                 </h1>
                 <p className="mt-3 text-ink-muted leading-relaxed">
-                  Join 277+ scientists and mental health professionals. Complete
+                  Join 1,000+ scientists and mental health professionals. Complete
                   the form to submit your application for review.
                 </p>
               </div>

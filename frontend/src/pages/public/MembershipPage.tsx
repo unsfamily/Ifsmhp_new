@@ -80,7 +80,7 @@ const benefits = [
     icon: Globe2,
     title: 'Community Access',
     items: [
-      'Connect with 277+ members worldwide',
+      'Connect with 1,000+ members worldwide',
       'Join specialized interest groups',
       'Access member-only forums and discussions',
       'Attend exclusive webinars and events',
@@ -134,7 +134,7 @@ export default function MembershipPage() {
               </h1>
 
               <p className="mt-7 text-base sm:text-lg lg:text-xl leading-relaxed text-forum-900/80 sm:leading-[1.75]">
-                Connect with 277+ scientists and mental health professionals across
+                Connect with 1,000+ scientists and mental health professionals across
                 continents. Gain the support, credentials, and platform you need to
                 advance your work.
               </p>
