@@ -6,6 +6,11 @@ export const STEM_COLLEGE_STUDENT_TYPE = 'STEM Student (joining college)';
 export const AWARD_NOMINEE_TYPE = 'Award Nominee';
 /** Retired registration category. Do not offer it in the professional-type list. */
 export const RETIRED_PROFESSIONAL_TYPE = 'Others';
+/** Keep in sync with backend/services/membership-policy.service.ts. */
+export const UNPAID_APPLICATION_FEE_PROBLEM = 'Record the application fee payment or approve a waiver.';
+export const RETIRED_PROFESSIONAL_TYPE_PROBLEM = 'The professional type Others is no longer accepted, so this application cannot be approved.';
+export const ARCHIVED_APPLICATION_PROBLEM = 'Restore the archived application first.';
+export const EVIDENCE_REVIEW_PROBLEM = 'Confirm that the required documents and references have been reviewed.';
 export const isRetiredProfessionalType = (professionalType: string) => professionalType.trim().toLowerCase() === RETIRED_PROFESSIONAL_TYPE.toLowerCase();
 export const PROFESSIONAL_TYPES = [
   'Research Scholar / Scientist',

@@ -19,6 +19,7 @@ import * as supportService from '../services/support.service';
 import { paginationQuerySchema } from '../utils/pagination';
 import * as events from '../services/events.service';
 import { eventFields } from '../domain/event-input';
+import { memberAddressSchema, memberNameSchema } from '../domain/member-profile';
 
 const router = Router({ mergeParams: true });
 
@@ -187,8 +188,24 @@ router.get('/members/export', asyncHandler(async (req, res) => {
   res.send(workbook.body);
 }));
 
+const applicantEditBody = z.object({
+  firstName: memberNameSchema.optional(),
+  lastName: memberNameSchema.optional(),
+  professionalTitle: z.string().trim().min(2).max(120).optional(),
+  professionalType: z.string().trim().min(2).max(120).optional(),
+  institution: z.string().trim().min(2).max(200).optional(),
+  country: z.string().trim().max(80).nullable().optional(),
+  phone: z.string().max(20).nullable().optional(),
+  communicationAddress: memberAddressSchema,
+  permanentAddress: memberAddressSchema,
+}).strict();
+
 router.get('/members/:id', validate({ params: idParams }), asyncHandler(async (req, res) => {
   sendSuccess(res, await service.adminMemberDetail(req.params.id!), 'Member application details');
+}));
+
+router.patch('/members/:id', requireVerifiedSession, validate({ params: idParams, body: applicantEditBody }), asyncHandler(async (req, res) => {
+  sendSuccess(res, await service.updateApplicantByAdmin(req.params.id!, req.user!.id, req.body), 'Application updated');
 }));
 
 router.post('/members/:id/resend-approval-email', validate({ params: idParams }), asyncHandler(async (req, res) => {
@@ -205,8 +222,15 @@ router.post('/members/:id/review', validate({ params: idParams, body: noteBody }
   sendSuccess(res, await service.reviewMember(req.params.id!, req.user!.id, req.body.reviewNotes), 'Application moved to review');
 }));
 
-router.post('/members/:id/approve', requireVerifiedSession, validate({ params: idParams, body: noteBody.extend({ memberId: z.string().max(100).optional() }) }), asyncHandler(async (req, res) => {
-  sendSuccess(res, await service.approveMember(req.params.id!, req.user!.id, req.body.reviewNotes, req.body.memberId), 'Membership approved and permanent ID issued');
+router.post('/members/:id/approve', requireVerifiedSession, validate({ params: idParams, body: noteBody.extend({
+  memberId: z.string().max(100).optional(),
+  approveWithoutPayment: z.boolean().optional(),
+  approveRetiredType: z.boolean().optional(),
+}) }), asyncHandler(async (req, res) => {
+  sendSuccess(res, await service.approveMember(req.params.id!, req.user!.id, req.body.reviewNotes, req.body.memberId, {
+    approveWithoutPayment: req.body.approveWithoutPayment,
+    approveRetiredType: req.body.approveRetiredType,
+  }), 'Membership approved and permanent ID issued');
 }));
 
 router.post('/members/:id/reject', validate({ params: idParams, body: noteBody.extend({ reason: z.string().min(10).max(4000) }) }), asyncHandler(async (req, res) => {

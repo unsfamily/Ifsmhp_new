@@ -75,6 +75,7 @@ export default function MembershipPanel({ id, onChange }: { id?: string; onChang
   };
   if (!id && user?.role === 'ADMIN') return null;
   const pending = data && ['PENDING', 'UNDER_REVIEW'].includes(data.status);
+  const reviewable = data && ['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(data.status);
   const applicationCharge = data?.charges.find(c => c.kind === 'APPLICATION');
   const feeSettled = !applicationCharge || applicationCharge.status !== 'UNPAID' || !!data?.applicationFeeExempt;
   const evidenceDone = !!data?.evidenceReviewedAt || !(data?.policy.requireCredential || (data?.policy.referralCount ?? 0) || (data?.policy.referenceLetterCount ?? 0));
@@ -88,17 +89,17 @@ export default function MembershipPanel({ id, onChange }: { id?: string; onChang
         <li>{data.applicationFeeExempt || !applicationCharge ? 'No application fee — student membership can be approved without payment.' : feeSettled ? 'Your application fee is recorded or waived.' : data.razorpayEnabled ? 'Pay the application fee with Razorpay. Membership is granted only after that payment succeeds and an administrator approves it.' : 'Pay the fee using the instructions below, then submit your UTR / UPI reference and a payment screenshot. The screenshot is required.'}</li>
         <li>{data.razorpayEnabled && !feeSettled ? 'After Razorpay confirms the fee, an administrator reviews the application and approves membership. You are not a member until that approval.' : 'An administrator matches your UTR to the bank statement, records payment, reviews documents, then approves membership. You are not a member until that approval.'}</li>
       </ol>}
-      {pending && id && <ol className="list-decimal space-y-1 rounded-lg border border-paper-border bg-paper/60 p-3 pl-8 text-sm">
-        <li>{data.applicationFeeExempt || !applicationCharge ? 'No application fee for this applicant (Student).' : feeSettled ? 'Application fee recorded or waived — approval may proceed once evidence is confirmed.' : data.razorpayEnabled ? 'The applicant pays this fee in Razorpay. Approval stays blocked until Razorpay confirms the payment or a waiver is approved.' : 'Verify the UTR in the bank statement, then record payment. Approval stays blocked until the fee is PAID or WAIVED.'}</li>
-        <li>{evidenceDone ? 'Required documents and references reviewed.' : 'Confirm documents and references have been reviewed.'}</li>
-        <li>Approve membership separately to issue the member ID — only after payment (unless Student / waived).</li>
+      {reviewable && id && <ol className="list-decimal space-y-1 rounded-lg border border-paper-border bg-paper/60 p-3 pl-8 text-sm">
+        <li>{data.applicationFeeExempt || !applicationCharge ? 'No application fee for this applicant (Student).' : feeSettled ? 'Application fee recorded or waived — approval may proceed once evidence is confirmed.' : 'The application fee is still unpaid. Record the payment, or approve from the member page and leave the fee unpaid.'}</li>
+        <li>{evidenceDone ? 'Required documents and references reviewed.' : 'Confirm documents and references have been reviewed. Approving a rejected application records that review.'}</li>
+        <li>{data.status === 'REJECTED' ? 'Approving removes the rejection, activates the account, and issues the member ID.' : 'Approve membership separately to issue the member ID.'}</li>
       </ol>}
       {id && <>
         <p>Member ID issuance: {data.policy.idIssuance}. {data.policy.idIssuance === 'AUTOMATIC' && `Format: ${data.policy.idPrefix}-${'N'.repeat(data.policy.idPadding ?? 6)}`}</p>
-        {!!data.approvalProblems?.length && pending && <ul className="list-disc pl-5 text-sm">{data.approvalProblems.map(problem => <li key={problem}>{problem}</li>)}</ul>}
+        {!!data.approvalProblems?.length && reviewable && <ul className="list-disc pl-5 text-sm">{data.approvalProblems.map(problem => <li key={problem}>{problem}</li>)}</ul>}
         {!!data.referrals?.length && <div><h3 className="font-semibold">Referrals</h3>{data.referrals.map(r => <p key={r.id} className="break-words">{r.name} · {r.email} · {r.organization}</p>)}</div>}
         {!!data.letters?.length && <div><h3 className="font-semibold">Reference letters</h3>{data.letters.map(l => <Button key={l.id} variant="outline" onClick={() => void download(l.fileId, l.name)}>{l.name}</Button>)}</div>}
-        {pending && <Button disabled={busy || !!data.evidenceReviewedAt} onClick={() => choose('evidence-review', 'Confirm evidence review', {}, false)}>{data.evidenceReviewedAt ? 'Evidence reviewed' : 'Confirm documents and references reviewed'}</Button>}
+        {reviewable && <Button disabled={busy || !!data.evidenceReviewedAt} onClick={() => choose('evidence-review', 'Confirm evidence review', {}, false)}>{data.evidenceReviewedAt ? 'Evidence reviewed' : 'Confirm documents and references reviewed'}</Button>}
         {data.archivedAt && <Button disabled={busy} onClick={() => choose('restore', 'Restore archived application', {}, false)}>Restore from archive</Button>}
         {data.archiveSuppressed && <Button disabled={busy} onClick={() => choose('restore', 'Re-enable automatic archival', { enableAutoArchive: true }, false)}>Re-enable automatic archival</Button>}
       </>}

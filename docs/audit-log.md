@@ -37,7 +37,7 @@ All paths below are relative to `/api/v1`. Existing action names, including thei
 | Security / throttling | Auth rate limits and denied authorization | `AuthenticationThrottled`, `AccessDenied`; unverified attempts use no user ID |
 | Logout / password reset | `/auth/logout`, `/auth/reset-password` | `Logout`, `PasswordReset`, `PasswordResetFailed`; repeated revoked logout creates no event |
 | Persisted profile edits | `PATCH /members/me/profile` | `UserProfileUpdated`; names of changed profile fields only |
-| Membership decisions | `/admin/members/:id/{review,approve,reject}` | `MembershipReviewStarted`, `MembershipApproved`, `MembershipRejected`, `MemberIdIssued` |
+| Membership decisions | `/admin/members/:id/{review,approve,reject}` and `PATCH /admin/members/:id` | `MembershipReviewStarted`, `MembershipApproved`, `MembershipRejected`, `MemberIdIssued`, `MembershipApplicantCorrected` |
 | Membership email outcomes | Approval and `/admin/members/:id/resend-approval-email`; automatic rejection notice on reject and `/admin/members/:id/rejection-email` | `MembershipApprovalEmailOutcome`, `MembershipApprovalEmailResent`, `MembershipRejectionEmailOutcome`, `MembershipRejectionEmailResent` |
 | Projects | `/members/me/projects`, `/admin/projects/:id/{approve,reject}`, status patch | `ProjectCreated`, `ProjectUpdated`, `ProjectSubmitted`, `ProjectDeleted`, `ProjectStatusChanged` |
 | Publications | `/members/me/publications`, `/admin/publications/:id/{approve,reject,publish,unpublish}`, status patch | `PublicationSubmitted`, `Publication{STATUS}` (existing names); unpublish retains `PublicationAPPROVED` with a real status diff |

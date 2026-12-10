@@ -1,5 +1,5 @@
 import { memberAvatarPolicy } from '../domain/member-avatar';
-import { membershipDetail, lockApplication, approvalProblems, issueMembershipId, policyFor, createCharge, applicationFeeOutstanding } from './membership-policy.service';
+import { membershipDetail, lockApplication, approvalProblems, issueMembershipId, policyFor, createCharge, applicationFeeOutstanding, ARCHIVED_APPLICATION_PROBLEM, RETIRED_PROFESSIONAL_TYPE_PROBLEM, UNPAID_APPLICATION_FEE_PROBLEM, EVIDENCE_REVIEW_PROBLEM } from './membership-policy.service';
 import { effectiveSettings, membershipAge } from './settings.service';
 import { notifyAdmins } from './admin-notifications.service';
 import { randomUUID as adminNoticeId } from 'node:crypto';
@@ -23,7 +23,7 @@ import { toExcelSheet } from '../utils/excel-sheet';
 import { sendApprovalEmail, sendMembershipCertificateEmail, sendRejectionEmail } from './mail.service';
 import { renderApplicationCertificate } from './membership-certificate.service';
 import { isLegacyVideoUrl } from '../domain/document-exchange';
-import { memberPhoneMessage, memberPhoneSchema } from '../domain/member-profile';
+import { memberNameSchema, memberPhoneMessage, memberPhoneSchema } from '../domain/member-profile';
 import { parseProjectTimeline, serializeProjectTimeline } from '../domain/project-timeline';
 
 const projectStatusLabel: Record<ProjectStatus, string> = {
@@ -2189,11 +2189,95 @@ export async function reviewMember(id: string, actorId: string, note?: string) {
   });
 }
 
-export async function approveMember(id: string, actorId: string, note?: string, suppliedMemberId?: string) {
+export interface ApplicantCorrection {
+  firstName?: string;
+  lastName?: string;
+  professionalTitle?: string;
+  professionalType?: string;
+  institution?: string;
+  country?: string | null;
+  phone?: string | null;
+  communicationAddress?: string | null;
+  permanentAddress?: string | null;
+}
+
+/** Accept a stored +91 prefix, then keep the 10-digit local number. */
+function adminPhone(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value.trim() === '') return null;
+  const digits = value.replace(/\D/g, '');
+  const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  if (!memberPhoneSchema.safeParse(local).success) {
+    throw ApiError.unprocessable('Validation failed', [{ field: 'phone', message: memberPhoneMessage }]);
+  }
+  return local;
+}
+
+/**
+ * Corrects an application that is still open or has been rejected.
+ * An approved member keeps the existing profile editor.
+ */
+export async function updateApplicantByAdmin(id: string, actorId: string, input: ApplicantCorrection) {
+  const applicationId = await prisma.$transaction(async tx => {
+    const app = await lockApplication(tx, id);
+    if (!['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(app.status)) {
+      throw ApiError.conflict('Only an open or rejected application can be edited.');
+    }
+    const firstName = input.firstName?.trim();
+    const lastName = input.lastName?.trim();
+    if ((input.firstName !== undefined || input.lastName !== undefined) && (!memberNameSchema.safeParse(firstName).success || !memberNameSchema.safeParse(lastName).success)) {
+      throw ApiError.unprocessable('Enter both a first name and a last name.', [
+        { field: 'firstName', message: 'Enter a first name of 1–59 characters.' },
+        { field: 'lastName', message: 'Enter a last name of 1–59 characters.' },
+      ]);
+    }
+    const phone = adminPhone(input.phone);
+    const professionalType = input.professionalType?.trim();
+    if (input.professionalType !== undefined && (!professionalType || professionalType.length > 120)) {
+      throw ApiError.unprocessable('Select a professional type.', [{ field: 'professionalType', message: 'Enter a professional type of 2–120 characters.' }]);
+    }
+    const profileData = {
+      ...(input.professionalTitle !== undefined ? { professionalTitle: input.professionalTitle.trim() } : {}),
+      ...(professionalType !== undefined ? { professionalType } : {}),
+      ...(input.institution !== undefined ? { institution: input.institution.trim() } : {}),
+      ...(input.country !== undefined ? { country: input.country?.trim() || null } : {}),
+      ...(phone !== undefined ? { phone } : {}),
+      ...(input.communicationAddress !== undefined ? { communicationAddress: input.communicationAddress } : {}),
+      ...(input.permanentAddress !== undefined ? { permanentAddress: input.permanentAddress } : {}),
+    };
+    const userData = firstName && lastName ? { firstName, lastName, fullName: `${firstName} ${lastName}` } : {};
+    const changed = [
+      ...Object.keys(profileData).filter(key => profileData[key as keyof typeof profileData] !== app.profile[key as keyof typeof app.profile]),
+      ...Object.keys(userData).filter(key => userData[key as keyof typeof userData] !== app.user[key as keyof typeof app.user]),
+    ];
+    if (changed.length) {
+      if (Object.keys(profileData).length) await tx.memberProfile.update({ where: { id: app.profileId }, data: profileData });
+      if (Object.keys(userData).length) await tx.user.update({ where: { id: app.userId }, data: userData });
+      await writeAudit({ actorId, action: 'MembershipApplicantCorrected', entity: `MembershipApplication ${app.id}`, entityId: app.id, metadata: { changedFields: changed } }, tx);
+    }
+    return app.id;
+  });
+  return adminMemberDetail(applicationId);
+}
+
+export interface ApprovalOverrides {
+  /** Leave the application fee unpaid. The charge is not marked paid or waived. */
+  approveWithoutPayment?: boolean;
+  /** Approve a profile that still uses the retired Others category. */
+  approveRetiredType?: boolean;
+}
+
+export async function approveMember(id: string, actorId: string, note?: string, suppliedMemberId?: string, overrides: ApprovalOverrides = {}) {
   const result = await prisma.$transaction(async (tx) => {
     const app = await lockApplication(tx, id);
-    if (!['PENDING', 'UNDER_REVIEW'].includes(app.status)) throw new ApiError(409, 'Application is not pending review');
-    const problems = approvalProblems(app);
+    if (!['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(app.status)) throw new ApiError(409, 'Application is not pending review');
+    const problems = approvalProblems(app).filter(problem => {
+      if (overrides.approveWithoutPayment && problem === UNPAID_APPLICATION_FEE_PROBLEM) return false;
+      if (overrides.approveRetiredType && problem === RETIRED_PROFESSIONAL_TYPE_PROBLEM) return false;
+      if (app.status === 'REJECTED' && problem === ARCHIVED_APPLICATION_PROBLEM) return false;
+      if (app.status === 'REJECTED' && problem === EVIDENCE_REVIEW_PROBLEM) return false;
+      return true;
+    });
     if (problems.length) throw ApiError.unprocessable('Complete the membership requirements before approval.', problems.map(message => ({ field: 'membership', message })));
     const approvedAt = new Date();
     const memberId = await issueMembershipId(tx, app, suppliedMemberId);
@@ -2201,10 +2285,14 @@ export async function approveMember(id: string, actorId: string, note?: string, 
     if (policy.annualDuesEnabled) await createCharge(tx, app.id, 'ANNUAL', policy, approvedAt, actorId);
     await tx.memberProfile.update({ where: { id: app.profileId }, data: { memberId, approvedAt } });
     await tx.user.update({ where: { id: app.userId }, data: { role: 'MEMBER', status: 'ACTIVE' } });
-    await tx.membershipApplication.update({ where: { id: app.id }, data: { status: 'APPROVED', reviewedAt: new Date(), reviewedById: actorId, reviewNotes: note } });
-    await tx.applicationStatusHistory.create({ data: { applicationId: app.id, fromStatus: app.status, toStatus: 'APPROVED', actorId, note } });
+    await tx.membershipApplication.update({ where: { id: app.id }, data: {
+      status: 'APPROVED', reviewedAt: new Date(), reviewedById: actorId, reviewNotes: note, archivedAt: null,
+      ...(app.status === 'REJECTED' && !app.evidenceReviewedAt ? { evidenceReviewedAt: approvedAt, evidenceReviewedBy: actorId } : {}),
+    } });
+    const approvalNote = [note, app.status === 'REJECTED' ? 'Approved after rejection.' : '', overrides.approveWithoutPayment ? 'Application fee left unpaid.' : '', overrides.approveRetiredType ? 'Approved with professional type Others.' : ''].filter(Boolean).join(' ');
+    await tx.applicationStatusHistory.create({ data: { applicationId: app.id, fromStatus: app.status, toStatus: 'APPROVED', actorId, note: approvalNote || null } });
     await tx.notification.create({ data: { userId: app.userId, title: 'Membership approved', body: `Your member ID is ${memberId}.`, type: 'membership', link: '/dashboard' } });
-    await writeAudit({ actorId, actorLabel: actorId, actorRole: 'ADMIN', action: 'MembershipApproved', changes: { status: { before: app.status, after: 'APPROVED' } }, entity: `User ${app.userId} / ${memberId}`, severity: 'SUCCESS', description: `Approved membership application for ${app.user.fullName}. Issued ${memberId}.` }, tx);
+    await writeAudit({ actorId, actorLabel: actorId, actorRole: 'ADMIN', action: 'MembershipApproved', changes: { status: { before: app.status, after: 'APPROVED' } }, entity: `User ${app.userId} / ${memberId}`, severity: 'SUCCESS', description: `Approved membership application for ${app.user.fullName}. Issued ${memberId}.${app.status === 'REJECTED' ? ' Removed the rejection.' : ''}${overrides.approveWithoutPayment ? ' Application fee left unpaid.' : ''}` }, tx);
     await writeAudit({ actorId, action: 'MemberIdIssued', entity: `MemberProfile ${app.profileId}`, changes: { memberId: { before: app.profile.memberId, after: memberId } } }, tx);
     return { memberId, applicationId: app.id, email: app.user.email, fullName: app.user.fullName };
   }).catch(error => { if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') throw new ApiError(409, 'This member ID is already assigned.', [{ field: 'memberId', message: 'Choose another member ID.' }]); throw error; });

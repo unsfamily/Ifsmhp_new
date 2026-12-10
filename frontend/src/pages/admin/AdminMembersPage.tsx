@@ -243,11 +243,11 @@ export default function AdminMembersPage() {
 
   const availableActions = (status: AccountStatusLabel) => ({
     view: true,
-    edit: status !== 'Rejected' && status !== 'Deactivated',
+    edit: status !== 'Deactivated',
     suspend: status === 'Active',
     deactivate: status === 'Active' || status === 'Suspended' || status === 'Pending',
     reactivate: status === 'Suspended' || status === 'Deactivated',
-    approve: status === 'Pending', // fee gate applied per-row below via applicationFeeOutstanding
+    approve: status === 'Pending' || status === 'Rejected',
     reject: status === 'Pending',
   });
 
@@ -514,10 +514,7 @@ export default function AdminMembersPage() {
                   <tbody>
                     {pageItems.map((m) => {
                       const StatusIcon = statusIconMap[m.accountStatus];
-                      const actions = {
-                        ...availableActions(m.accountStatus),
-                        approve: availableActions(m.accountStatus).approve && !m.applicationFeeOutstanding,
-                      };
+                      const actions = availableActions(m.accountStatus);
                       const isMenuOpen = actionMenuOpenId === m.id;
                       return (
                         <tr
@@ -618,13 +615,14 @@ export default function AdminMembersPage() {
                           <td className="py-3.5 px-2 text-right align-top">
                             <div className="inline-flex items-center gap-1.5 justify-end relative">
                               {actions.approve && (
-                                <button
+                                <Link
+                                  to={`/admin/members/${m.id}`}
                                   className="hidden sm:inline-flex items-center gap-1 rounded-md bg-success-100 px-2 py-1 text-xs font-semibold text-success-600 hover:bg-success-600 hover:text-white transition-colors"
                                   title="Approve"
                                 >
                                   <CheckCircle2 className="h-3 w-3" />
                                   Approve
-                                </button>
+                                </Link>
                               )}
                               <Link
                                 to={`/admin/members/${m.id}`}
