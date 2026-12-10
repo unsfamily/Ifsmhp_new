@@ -98,6 +98,7 @@ export async function publicStats() {
     take: 3,
     select: { title: true, publishedAt: true, slug: true },
   });
+  const composition = await publicMemberComposition();
   return {
     platform: {
       totalMembers: members,
@@ -106,6 +107,7 @@ export async function publicStats() {
       publicLifetimeViews: views._sum.viewCount ?? 0,
     },
     latest,
+    composition,
   };
 }
 
@@ -2060,6 +2062,24 @@ export async function publicMemberDirectory(raw: unknown) {
   const start = (pagination.page - 1) * pagination.limit;
   return {
     ...buildPaginatedResult(matched.slice(start, start + pagination.limit), matched.length, pagination),
+    ...directoryFreshness(snapshot.fetchedAt),
+  };
+}
+
+/** Approved members grouped by professional type. Names and contact details stay off this response. */
+export async function publicMemberComposition() {
+  const snapshot = await approvedMemberSnapshot();
+  const counts = new Map<string, number>();
+  for (const member of snapshot.members) {
+    const type = member.professionalType.trim() || 'Unspecified';
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+  }
+  const groups = [...counts.entries()]
+    .map(([type, count]) => ({ type, count }))
+    .sort((left, right) => right.count - left.count || left.type.localeCompare(right.type));
+  return {
+    total: snapshot.members.length,
+    groups,
     ...directoryFreshness(snapshot.fetchedAt),
   };
 }
