@@ -95,7 +95,8 @@ All admin routes require an active `ADMIN` session.
 | `GET` | `/admin/stats` | CRO dashboard counters |
 | `GET` | `/admin/members` | Members/applications queue |
 | `GET` | `/admin/members/:id` | Application detail |
-| `POST` | `/admin/members/:id/approve` | Transactionally approve application and issue `IFSMHP-NNNNNN`. The follow-up email attaches the membership certificate |
+| `PATCH` | `/admin/members/:id` | Correct an open or rejected application: names, professional title and type, institution, country, phone, and addresses. Email is unchanged. `409` once the application is approved |
+| `POST` | `/admin/members/:id/approve` | Transactionally approve a pending, in-review, or rejected application and issue `IFSMHP-NNNNNN`. Optional `approveWithoutPayment: true` leaves an unpaid application fee unpaid. Optional `approveRetiredType: true` approves a profile still stored as Others. The follow-up email attaches the membership certificate |
 | `POST` | `/admin/members/:id/reject` | Reject with a reason of at least 10 characters. After the decision is committed, emails that reason to the applicant (name, application code, reason only—no review notes or Member ID); the message states the application was not approved and cannot sign in. Mail failure does not undo the rejection. Response includes `emailSent` and optional `emailError` |
 | `POST` | `/admin/members/:id/rejection-email` | Send the stored rejection reason for an application already `REJECTED` when `rejectionEmailSentAt` is null (legacy rejections and retry after a failed send). `422` if the reason is missing or shorter than 10 characters; `409` if not rejected or a notice was already sent successfully. Response includes `emailSent` and optional `emailError` |
 | `POST` | `/admin/members/:id/resend-approval-email` | Retry the approval email only when no acknowledgement has been sent |

@@ -33,12 +33,14 @@ import {
   Clock3,
   AlertTriangle,
   UserCheck,
+  Pencil,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Card, CardHeader, CardContent } from '../../components/common/Card';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import { TextArea, TextInput } from '../../components/common/Input';
+import { SelectInput, TextArea, TextInput } from '../../components/common/Input';
+import { ARCHIVED_APPLICATION_PROBLEM, EVIDENCE_REVIEW_PROBLEM, PROFESSIONAL_TYPES, RETIRED_PROFESSIONAL_TYPE_PROBLEM, UNPAID_APPLICATION_FEE_PROBLEM } from '../../domain/membershipFee';
 import { apiClient, normalizeError } from '../../api/client';
 import { adminApi, type AdminMemberDetail } from '../../api/admin';
 import { useApiData } from '../../hooks/useApiData';
@@ -265,6 +267,14 @@ export default function AdminMemberDetailPage() {
   const [resendingEmail, setResendingEmail] = useState(false);
   const [sendingCertificate, setSendingCertificate] = useState(false);
   const [sendingRejection, setSendingRejection] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [approveWithoutPayment, setApproveWithoutPayment] = useState(false);
+  const [approveRetiredType, setApproveRetiredType] = useState(false);
+  const [editForm, setEditForm] = useState({
+    firstName: '', lastName: '', professionalTitle: '', professionalType: '',
+    institution: '', country: '', phone: '', communicationAddress: '', permanentAddress: '',
+  });
 
   // The decision panels live far down the right-hand column — well below the
   // fold on a phone — so revealing one is not enough on its own: the page has
@@ -308,8 +318,59 @@ export default function AdminMemberDetailPage() {
 
   const isPendOrReview = status === 'PENDING' || status === 'UNDER_REVIEW';
   const canStartReview = status === 'PENDING';
-  const canApprove = isPendOrReview && !membership?.approvalProblems?.length;
+  const canEdit = status === 'PENDING' || status === 'UNDER_REVIEW' || status === 'REJECTED';
+  const problems = membership?.approvalProblems ?? [];
+  const feeBlocked = problems.includes(UNPAID_APPLICATION_FEE_PROBLEM);
+  const retiredBlocked = problems.includes(RETIRED_PROFESSIONAL_TYPE_PROBLEM);
+  const hardProblems = problems.filter((problem) => problem !== UNPAID_APPLICATION_FEE_PROBLEM && problem !== RETIRED_PROFESSIONAL_TYPE_PROBLEM && !(status === 'REJECTED' && (problem === ARCHIVED_APPLICATION_PROBLEM || problem === EVIDENCE_REVIEW_PROBLEM)));
+  const canApprove = canEdit && hardProblems.length === 0;
+  const approvalReady = canApprove && (!feeBlocked || approveWithoutPayment) && (!retiredBlocked || approveRetiredType);
   const canReject = isPendOrReview;
+
+  const openEdit = () => {
+    if (!data) return;
+    setEditForm({
+      firstName: data.firstName ?? '',
+      lastName: data.lastName ?? '',
+      professionalTitle: data.professionalTitle ?? '',
+      professionalType: data.professionalType,
+      institution: data.institution,
+      country: data.country ?? '',
+      phone: data.phone ?? '',
+      communicationAddress: data.communicationAddress ?? '',
+      permanentAddress: data.permanentAddress ?? '',
+    });
+    setEditing(true);
+    setActionError(null);
+  };
+
+  const saveEdit = async () => {
+    if (!id) return;
+    setSavingEdit(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      await adminApi.updateApplicant(id, {
+        firstName: editForm.firstName,
+        lastName: editForm.lastName,
+        professionalTitle: editForm.professionalTitle,
+        professionalType: editForm.professionalType,
+        institution: editForm.institution,
+        country: editForm.country.trim() || null,
+        phone: editForm.phone.trim() || null,
+        communicationAddress: editForm.communicationAddress,
+        permanentAddress: editForm.permanentAddress,
+      });
+      setEditing(false);
+      setApproveRetiredType(false);
+      setActionNotice('Application details saved.');
+      refresh();
+    } catch (err) {
+      setActionError(normalizeError(err).message || 'Could not save these details.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const refresh = () => setReloadKey((k) => k + 1);
 
@@ -337,7 +398,10 @@ export default function AdminMemberDetailPage() {
     setActionError(null);
     setActionNotice(null);
     try {
-      const result = await adminApi.approveMember(id!, reviewNotes || undefined, membership?.policy.idIssuance === 'MANUAL' ? manualId : undefined);
+      const result = await adminApi.approveMember(id!, reviewNotes || undefined, membership?.policy.idIssuance === 'MANUAL' ? manualId : undefined, {
+        approveWithoutPayment: feeBlocked && approveWithoutPayment,
+        approveRetiredType: retiredBlocked && approveRetiredType,
+      });
       // The member is approved regardless; only the notification can fail.
       if (result.emailSent) {
         setActionNotice(`Approved. Member ID ${result.memberId} issued, and the membership certificate has been emailed.`);
@@ -530,6 +594,12 @@ export default function AdminMemberDetailPage() {
           Back to the queue
         </Link>
         <div className="flex flex-wrap gap-2">
+          {canEdit && (
+            <Button variant="outline" size="sm" onClick={openEdit} disabled={processing !== null || savingEdit}>
+              <Pencil className="h-4 w-4" />
+              Edit application
+            </Button>
+          )}
           {canStartReview && (
             <Button
               variant="outline"
@@ -624,6 +694,49 @@ export default function AdminMemberDetailPage() {
             )}
           </div>
         </div>
+      )}
+
+      {canEdit && hardProblems.length > 0 && (
+        <div className="rounded-lg border border-danger-600/20 bg-danger-100 p-4">
+          <p className="text-sm font-medium text-danger-600">This application cannot be approved until these items are resolved.</p>
+          <ul className="mt-2 list-disc pl-5 text-sm text-danger-600">
+            {hardProblems.map((problem) => <li key={problem}>{problem}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {editing && (
+        <Card>
+          <CardHeader>
+            <h3 className="font-display text-lg font-semibold text-forum-900">Edit application</h3>
+            <p className="text-xs text-ink-subtle mt-0.5">Changes apply to this rejected or open application. Email stays the sign-in address.</p>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <TextInput label="First name" value={editForm.firstName} maxLength={59} onChange={(e) => setEditForm((form) => ({ ...form, firstName: e.target.value }))} required />
+            <TextInput label="Last name" value={editForm.lastName} maxLength={59} onChange={(e) => setEditForm((form) => ({ ...form, lastName: e.target.value }))} required />
+            <TextInput label="Professional title" value={editForm.professionalTitle} maxLength={120} onChange={(e) => setEditForm((form) => ({ ...form, professionalTitle: e.target.value }))} required />
+            <SelectInput label="Professional type" value={editForm.professionalType} onChange={(e) => setEditForm((form) => ({ ...form, professionalType: e.target.value }))} required>
+              {editForm.professionalType && !(PROFESSIONAL_TYPES as readonly string[]).includes(editForm.professionalType) && (
+                <option value={editForm.professionalType}>{editForm.professionalType}</option>
+              )}
+              {PROFESSIONAL_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+            </SelectInput>
+            <TextInput label="Institution" value={editForm.institution} maxLength={200} onChange={(e) => setEditForm((form) => ({ ...form, institution: e.target.value }))} required />
+            <TextInput label="Country" value={editForm.country} maxLength={80} onChange={(e) => setEditForm((form) => ({ ...form, country: e.target.value }))} />
+            <TextInput label="Phone" value={editForm.phone} maxLength={20} inputMode="numeric" onChange={(e) => setEditForm((form) => ({ ...form, phone: e.target.value }))} hint="10 digits. A leading +91 is saved as the local number." />
+            <div className="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+              <TextArea label="Communication address" rows={3} value={editForm.communicationAddress} maxLength={1000} onChange={(e) => setEditForm((form) => ({ ...form, communicationAddress: e.target.value }))} />
+              <TextArea label="Permanent address" rows={3} value={editForm.permanentAddress} maxLength={1000} onChange={(e) => setEditForm((form) => ({ ...form, permanentAddress: e.target.value }))} />
+            </div>
+            <div className="sm:col-span-2 flex flex-col-reverse sm:flex-row gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={savingEdit}>Cancel</Button>
+              <Button size="sm" onClick={saveEdit} disabled={savingEdit || editForm.firstName.trim().length < 1 || editForm.lastName.trim().length < 1 || editForm.professionalTitle.trim().length < 2 || editForm.professionalType.trim().length < 2 || editForm.institution.trim().length < 2}>
+                {savingEdit ? <Clock3 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                {savingEdit ? 'Saving…' : 'Save details'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {status === 'APPROVED' && data?.approvalEmailSentAt && (
@@ -1101,6 +1214,21 @@ export default function AdminMemberDetailPage() {
                     onChange={(e) => setReviewNotes(e.target.value)}
                   />
                 </div>
+                {feeBlocked && (
+                  <label className="flex items-start gap-2 text-sm text-ink">
+                    <input type="checkbox" className="mt-1" checked={approveWithoutPayment} onChange={(e) => setApproveWithoutPayment(e.target.checked)} />
+                    <span>Approve even though the application fee is unpaid. The charge stays unpaid and is not recorded as a payment.</span>
+                  </label>
+                )}
+                {retiredBlocked && (
+                  <label className="flex items-start gap-2 text-sm text-ink">
+                    <input type="checkbox" className="mt-1" checked={approveRetiredType} onChange={(e) => setApproveRetiredType(e.target.checked)} />
+                    <span>Approve with professional type Others. Edit the application first if this person should use another category.</span>
+                  </label>
+                )}
+                {status === 'REJECTED' && (
+                  <p className="text-sm text-ink">This approval removes the rejection, activates the account, and issues a member ID.</p>
+                )}
                 <div className="flex flex-col-reverse sm:flex-row gap-2">
                   <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setDecision(null)} disabled={processing !== null}>
                     <ChevronDown className="h-3.5 w-3.5" />
@@ -1111,7 +1239,7 @@ export default function AdminMemberDetailPage() {
                     approval: the request waits on an SMTP round-trip, which is a
                     real window for a second click.
                   */}
-                  <Button className="w-full sm:w-auto bg-success-600 hover:bg-success-600/90" onClick={confirmApproval} disabled={processing !== null || !membership || !!membership.approvalProblems?.length || (membership.policy.idIssuance === 'MANUAL' && !manualId.trim())}>
+                  <Button className="w-full sm:w-auto bg-success-600 hover:bg-success-600/90" onClick={confirmApproval} disabled={processing !== null || !membership || !approvalReady || (membership.policy.idIssuance === 'MANUAL' && !manualId.trim())}>
                     {processing === 'approve' ? <Clock3 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                     {processing === 'approve' ? 'Approving…' : 'Confirm Approval & Issue ID'}
                   </Button>

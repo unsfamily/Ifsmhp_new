@@ -248,6 +248,27 @@ describe('Membership settings, registration and review', () => {
   });
 });
 describe('Charges, waivers, archive jobs and authorization', () => {
+  it('approves a rejected unpaid application and leaves the fee unpaid', async () => {
+    const a = await applicant({ applicationFeeEnabled: true, applicationFee: '100.00', paymentInstructions: 'Pay INR 100 to IFSMHP' });
+    expect((await approve(a.id)).status).toBe(422);
+    await prisma.user.update({ where: { id: a.userId }, data: { status: 'REJECTED' } });
+    await prisma.membershipApplication.update({ where: { id: a.id }, data: { status: 'REJECTED', rejectionReason: 'The bank declined the payment.' } });
+    expect((await approve(a.id)).status).toBe(422);
+    const waived = await request(app).post(`${api}/admin/members/${a.id}/approve`).set('Authorization', `Bearer ${token}`).send({ approveWithoutPayment: true, reviewNotes: 'Approved without the registration fee.' });
+    expect(waived.status).toBe(200);
+    const charge = await prisma.membershipCharge.findFirstOrThrow({ where: { applicationId: a.id, kind: 'APPLICATION' }, include: { payments: true, waivers: true } });
+    expect(charge.payments).toHaveLength(0);
+    expect(charge.waivers.filter((waiver) => waiver.status === 'APPROVED')).toHaveLength(0);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: a.userId } })).status).toBe('ACTIVE');
+  });
+  it('blocks Others until the administrator confirms that category', async () => {
+    const a = await applicant({ applicationFeeEnabled: false });
+    await prisma.memberProfile.update({ where: { id: a.profileId }, data: { professionalType: 'Others' } });
+    expect((await approve(a.id)).status).toBe(422);
+    const approved = await request(app).post(`${api}/admin/members/${a.id}/approve`).set('Authorization', `Bearer ${token}`).send({ approveRetiredType: true });
+    expect(approved.status).toBe(200);
+    expect((await prisma.memberProfile.findUniqueOrThrow({ where: { id: a.profileId } })).professionalType).toBe('Others');
+  });
   it('skips the application fee for Student applicants and allows approval without payment', async () => {
     const student = await applicant({ applicationFeeEnabled: true, applicationFee: '100.00', paymentInstructions: 'Pay INR 100 to IFSMHP' }, false, 'Student');
     const charged = await applicant({ applicationFeeEnabled: true, applicationFee: '100.00', paymentInstructions: 'Pay INR 100 to IFSMHP' }, false, 'Psychologist');

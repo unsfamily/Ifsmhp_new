@@ -393,8 +393,19 @@ export const adminApi = {
   },
   member: (id: string) => get(`/admin/members/${id}`) as Promise<AdminMemberDetail>,
   reviewMember: (id: string, reviewNotes?: string) => post(`/admin/members/${id}/review`, { reviewNotes }),
-  approveMember: (id: string, reviewNotes?: string, memberId?: string) =>
-    post(`/admin/members/${id}/approve`, { reviewNotes, memberId }) as Promise<ApproveResult>,
+  updateApplicant: (id: string, body: {
+    firstName?: string;
+    lastName?: string;
+    professionalTitle?: string;
+    professionalType?: string;
+    institution?: string;
+    country?: string | null;
+    phone?: string | null;
+    communicationAddress?: string | null;
+    permanentAddress?: string | null;
+  }) => patch(`/admin/members/${id}`, body) as Promise<AdminMemberDetail>,
+  approveMember: (id: string, reviewNotes?: string, memberId?: string, overrides?: { approveWithoutPayment?: boolean; approveRetiredType?: boolean }) =>
+    post(`/admin/members/${id}/approve`, { reviewNotes, memberId, ...overrides }) as Promise<ApproveResult>,
   /** Retries a failed acknowledgement. Refused once one has been sent. */
   resendApprovalEmail: (id: string) =>
     post(`/admin/members/${id}/resend-approval-email`) as Promise<{ emailSent: boolean; emailError?: string }>,

@@ -36,6 +36,7 @@ import {
   reviewMember,
   approveMember,
   rejectMember,
+  updateApplicantByAdmin,
   resendApprovalEmail,
   sendRejectionNotice,
 } from '../services/platform.service';
@@ -326,6 +327,36 @@ describe('admin decisions', () => {
     });
     await expect(sendRejectionNotice(application.id, adminId)).rejects.toMatchObject({ statusCode: 422 });
     expect(sentRejections).toHaveLength(0);
+  });
+
+  it('edits a rejected application, then approves it and leaves the rejection behind', async () => {
+    const { user, application } = await makeApplicant({ key: 'reopen', professionalType: 'Others' });
+    await rejectMember(application.id, adminId, 'The category Others cannot be approved yet.');
+
+    const edited = await updateApplicantByAdmin(application.id, adminId, {
+      firstName: 'Nazmeen',
+      lastName: 'Sayyed',
+      professionalType: 'Research Scholar / Scientist',
+      professionalTitle: 'Research Scholar / Scientist',
+      phone: '+91 8087305065',
+    });
+    expect(edited.fullName).toBe('Nazmeen Sayyed');
+    expect(edited.professionalType).toBe('Research Scholar / Scientist');
+    expect(edited.phone).toBe('8087305065');
+    expect(edited.statusValue).toBe('REJECTED');
+
+    const result = await approveMember(application.id, adminId, 'Approved after the rejection was withdrawn.');
+    const after = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { membershipApplication: true, memberProfile: true },
+    });
+    expect(after.status).toBe('ACTIVE');
+    expect(after.role).toBe('MEMBER');
+    expect(after.membershipApplication?.status).toBe('APPROVED');
+    expect(after.memberProfile?.memberId).toBe(result.memberId);
+    const history = await prisma.applicationStatusHistory.findMany({ where: { applicationId: application.id }, orderBy: { createdAt: 'asc' } });
+    expect(history.map((row) => row.toStatus)).toEqual(['PENDING', 'REJECTED', 'APPROVED']);
+    await expect(updateApplicantByAdmin(application.id, adminId, { institution: 'Later Institute' })).rejects.toMatchObject({ statusCode: 409 });
   });
 
   it('refuses to move an already-decided application back to review', async () => {

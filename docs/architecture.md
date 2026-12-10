@@ -511,12 +511,12 @@ All under `/api/v1`, all list endpoints paginated (§41), all responses in the e
 ```
 PENDING ──► UNDER_REVIEW ──► APPROVED   (terminal — issues Member ID)
    │             │
-   └─────────────┴──────────► REJECTED  (terminal for that application)
+   └─────────────┴──────────► REJECTED ──► APPROVED
 ```
 | From | To | Actor | Side effects |
 |---|---|---|---|
 | PENDING | UNDER_REVIEW | Admin | audit |
-| PENDING/UNDER_REVIEW | APPROVED | Admin | Member ID, `User.role=MEMBER`, `status=ACTIVE`, notification, email, audit, public directory snapshot cleared |
+| PENDING/UNDER_REVIEW/REJECTED | APPROVED | Admin | Member ID, `User.role=MEMBER`, `status=ACTIVE`, notification, email, audit, public directory snapshot cleared. From `REJECTED`, the rejection ceases to be the current status. `approveWithoutPayment` leaves the application fee unpaid. `approveRetiredType` allows the retired Others category |
 | PENDING/UNDER_REVIEW | REJECTED | Admin | `reviewNotes` required, `User.status=REJECTED`, notification, email, audit |
 
 Invariants: no path reaches `APPROVED` without a Member ID; a member can never trigger any of these transitions; `APPROVED` is irreversible (deactivation is a separate `User.status` concern, not a reversal of approval).

@@ -70,10 +70,15 @@ export function applicationFeeOutstanding(
   if (!p.applicationFeeEnabled || isApplicationFeeExempt(professionalType ?? '')) return false;
   return !(app.charges ?? []).some(c => c.kind === 'APPLICATION' && chargeStatus(c) !== 'UNPAID');
 }
+export const ARCHIVED_APPLICATION_PROBLEM = 'Restore the archived application first.';
+export const RETIRED_PROFESSIONAL_TYPE_PROBLEM = 'The professional type Others is no longer accepted, so this application cannot be approved.';
+export const UNPAID_APPLICATION_FEE_PROBLEM = 'Record the application fee payment or approve a waiver.';
+export const EVIDENCE_REVIEW_PROBLEM = 'Confirm that the required documents and references have been reviewed.';
+
 export function approvalProblems(app: Application) {
   const problems: string[] = [], p = policyFor(app.policySnapshot);
-  if (app.archivedAt) problems.push('Restore the archived application first.');
-  if (isRetiredProfessionalType(app.profile.professionalType)) problems.push('The professional type Others is no longer accepted, so this application cannot be approved.');
+  if (app.archivedAt) problems.push(ARCHIVED_APPLICATION_PROBLEM);
+  if (isRetiredProfessionalType(app.profile.professionalType)) problems.push(RETIRED_PROFESSIONAL_TYPE_PROBLEM);
   // Historical applications were already accepted under the legacy review process.
   if (app.policySnapshot) {
     const kinds = evidenceKinds(p, app.profile.professionalType);
@@ -81,9 +86,9 @@ export function approvalProblems(app: Application) {
     for (const kind of kinds) if (!app.profile.credentials.some(c => c.credentialType === (kind === 'CV' ? 'CV' : 'Credential') && c.file && !c.file.deletedAt)) problems.push(`Required ${kind === 'CV' ? 'CV' : 'Credentials'} document is missing.`);
     if (!skipsSupportingEvidence && (app.referrals.length < p.referralCount || app.referenceLetters.filter(l => !l.file.deletedAt).length < p.referenceLetterCount)) problems.push('Required referral evidence is missing.');
     const evidenceExpected = kinds.length > 0 || (!skipsSupportingEvidence && (p.referralCount > 0 || p.referenceLetterCount > 0));
-    if (evidenceExpected && !app.evidenceReviewedAt) problems.push('Confirm that the required documents and references have been reviewed.');
+    if (evidenceExpected && !app.evidenceReviewedAt) problems.push(EVIDENCE_REVIEW_PROBLEM);
     if (applicationFeeOutstanding(app, app.profile.professionalType)) {
-      problems.push('Record the application fee payment or approve a waiver.');
+      problems.push(UNPAID_APPLICATION_FEE_PROBLEM);
     }
   }
   return problems;
@@ -143,8 +148,8 @@ export async function membershipDetail(id: string, ownUserId?: string) {
 export async function reviewEvidence(id: string, actorId: string) {
   await prisma.$transaction(async tx => {
     const app = await lockApplication(tx, id);
-    if (!['PENDING', 'UNDER_REVIEW'].includes(app.status) || app.archivedAt) throw ApiError.conflict('Only pending applications can be reviewed.');
-    const problems = approvalProblems({ ...app, evidenceReviewedAt: new Date() }).filter(p => !p.startsWith('Record the application fee'));
+    if (!['PENDING', 'UNDER_REVIEW', 'REJECTED'].includes(app.status) || (app.archivedAt && app.status !== 'REJECTED')) throw ApiError.conflict('Only an open or rejected application can be reviewed.');
+    const problems = approvalProblems({ ...app, evidenceReviewedAt: new Date(), archivedAt: app.status === 'REJECTED' ? null : app.archivedAt }).filter(p => p !== UNPAID_APPLICATION_FEE_PROBLEM && p !== RETIRED_PROFESSIONAL_TYPE_PROBLEM);
     if (problems.length) throw ApiError.unprocessable(problems.join(' '));
     if (!app.evidenceReviewedAt) {
       await tx.membershipApplication.update({ where: { id: app.id }, data: { evidenceReviewedAt: new Date(), evidenceReviewedBy: actorId } });
