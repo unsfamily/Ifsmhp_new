@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Users,
   HeartHandshake,
@@ -36,7 +36,23 @@ import ceremonyConclave02 from '../../assets/images/carousel/laureates-conclave-
 import ceremonyConclave03 from '../../assets/images/carousel/laureates-conclave-03.jpg';
 import logoImg from '../../assets/images/logo.webp';
 
-const memberCount = new Intl.NumberFormat('en-US');
+const countFormat = new Intl.NumberFormat('en-US');
+const statTarget = (value: string) => Number(value.replace(/[^0-9]/g, ''));
+const formatStatValue = (number: number, source: string) =>
+  `${countFormat.format(number)}${source.trim().endsWith('+') ? '+' : ''}`;
+
+function countOf(groups: PublicMemberComposition['groups'], type: string) {
+  return groups.find((group) => group.type === type)?.count ?? 0;
+}
+
+function homeStatCards(composition: PublicMemberComposition) {
+  return [
+    { value: countFormat.format(composition.total), label: 'Global Members', icon: Users },
+    { value: countFormat.format(countOf(composition.groups, 'Research Scholar / Scientist')), label: 'Research Scholars & Scientists', icon: GraduationCap },
+    { value: countFormat.format(countOf(composition.groups, 'Mental Health Professional')), label: 'Mental Health Professionals', icon: HeartHandshake },
+    { value: '1,000', label: 'Target Members by 2027', icon: Target },
+  ];
+}
 
 const memberBenefits = [
   {
@@ -627,14 +643,36 @@ function MemberBenefitsNetwork({ benefits }: { benefits: typeof memberBenefits }
   );
 }
 
-type MemberCompositionState =
+type HomeStatsState =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; composition: PublicMemberComposition };
+  | { kind: 'ready'; cards: ReturnType<typeof homeStatCards> };
 
 function HomeStatistics() {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<MemberCompositionState>({ kind: 'loading' });
+  const [state, setState] = useState<HomeStatsState>({ kind: 'loading' });
+
+  useEffect(() => {
+    const element = sectionRef.current;
+    if (!element) return;
+    if (!('IntersectionObserver' in window)) {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.22 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -642,11 +680,11 @@ function HomeStatistics() {
     publicApi.stats(controller.signal)
       .then((stats) => {
         if (controller.signal.aborted) return;
-        if (!stats.composition || !Array.isArray(stats.composition.groups)) {
+        if (!stats.composition || !Array.isArray(stats.composition.groups) || typeof stats.composition.total !== 'number') {
           setState({ kind: 'error' });
           return;
         }
-        setState({ kind: 'ready', composition: stats.composition });
+        setState({ kind: 'ready', cards: homeStatCards(stats.composition) });
       })
       .catch(() => {
         if (!controller.signal.aborted) setState({ kind: 'error' });
@@ -655,27 +693,54 @@ function HomeStatistics() {
   }, [attempt]);
 
   return (
-    <div className="member-composition" role="region" aria-label="Active members" aria-busy={state.kind === 'loading'}>
-      <MemberCompositionBody state={state} onRetry={() => setAttempt((value) => value + 1)} />
+    <div ref={sectionRef} className={`home-stats ${visible ? 'is-visible' : ''}`} aria-busy={state.kind === 'loading'}>
+      <HomeStatisticsBody state={state} visible={visible} onRetry={() => setAttempt((value) => value + 1)} />
     </div>
   );
 }
 
-function MemberCompositionBody({ state, onRetry }: { state: MemberCompositionState; onRetry: () => void }) {
+function HomeStatisticsBody({ state, visible, onRetry }: { state: HomeStatsState; visible: boolean; onRetry: () => void }) {
   switch (state.kind) {
     case 'loading':
-      return (
-        <p className="member-composition-status" role="status">Loading the member directory…</p>
-      );
+      return <p className="text-center text-sm text-forum-800" role="status">Loading member totals…</p>;
     case 'error':
       return (
-        <div className="member-composition-status" role="alert">
-          <p>The member directory could not be loaded.</p>
-          <button type="button" className="member-composition-retry" onClick={onRetry}>Try again</button>
+        <div className="text-center" role="alert">
+          <p className="text-sm text-forum-800">Member totals could not be loaded.</p>
+          <button
+            type="button"
+            className="mt-3 rounded-full border border-brass-400 bg-white px-4 py-2 text-sm font-semibold text-forum-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brass-400"
+            onClick={onRetry}
+          >
+            Try again
+          </button>
         </div>
       );
     case 'ready':
-      return <MemberCompositionReady composition={state.composition} />;
+      return (
+        <>
+          <div className="home-stats-connector" aria-hidden="true" />
+          <div className="home-stats-grid">
+            {state.cards.map((stat, index) => {
+              const Icon = stat.icon;
+              const targetCard = index === state.cards.length - 1;
+              return (
+                <article
+                  key={stat.label}
+                  className={`home-stats-card ${targetCard ? 'home-stats-card-target' : ''}`}
+                  style={{ '--stat-index': index } as CSSProperties}
+                >
+                  <div className={`home-stats-icon ${targetCard ? 'home-stats-icon-target' : ''}`}>
+                    <Icon className="relative z-10 h-7 w-7" />
+                  </div>
+                  <AnimatedStatValue value={stat.value} active={visible} delay={index * 140} />
+                  <p className="home-stats-label">{stat.label}</p>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      );
     default: {
       const unexpected: never = state;
       return unexpected;
@@ -683,50 +748,41 @@ function MemberCompositionBody({ state, onRetry }: { state: MemberCompositionSta
   }
 }
 
-function MemberCompositionReady({ composition }: { composition: PublicMemberComposition }) {
-  const total = composition.total;
+function AnimatedStatValue({ value, active, delay }: { value: string; active: boolean; delay: number }) {
+  const target = statTarget(value);
+  const [display, setDisplay] = useState(() => formatStatValue(0, value));
+
+  useEffect(() => {
+    if (!active) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      setDisplay(value);
+      return;
+    }
+
+    let frame = 0;
+    let startedAt = 0;
+    const timeout = window.setTimeout(() => {
+      const tick = (time: number) => {
+        if (!startedAt) startedAt = time;
+        const progress = Math.min((time - startedAt) / 1250, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        setDisplay(formatStatValue(Math.round(target * eased), value));
+        if (progress < 1) frame = window.requestAnimationFrame(tick);
+      };
+      frame = window.requestAnimationFrame(tick);
+    }, delay);
+
+    return () => {
+      window.clearTimeout(timeout);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [active, delay, target, value]);
+
   return (
-    <div className="member-composition-layout">
-      <div>
-        <p className="member-composition-kicker">Member directory</p>
-        <p className="member-composition-total">
-          <span className="sr-only">Active members: </span>
-          {memberCount.format(total)}
-        </p>
-        <h2 id="member-composition-heading" className="member-composition-heading">Active members</h2>
-        <p className="member-composition-note">
-          Approved members only. The count and professional mix update when the directory changes.
-        </p>
-      </div>
-      {total === 0 ? (
-        <p className="member-composition-status">No approved members are listed yet.</p>
-      ) : (
-        <div className="member-composition-table-wrap">
-          <table className="member-composition-table">
-            <caption className="sr-only">Approved members by professional type</caption>
-            <thead>
-              <tr>
-                <th scope="col">Professional type</th>
-                <th scope="col">Members</th>
-                <th scope="col">Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              {composition.groups.map((group) => {
-                const share = ((group.count / total) * 100).toFixed(1);
-                return (
-                  <tr key={group.type}>
-                    <th scope="row">{group.type}</th>
-                    <td>{memberCount.format(group.count)}</td>
-                    <td>{share}%</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    <p className="home-stats-value" aria-label={value}>
+      <span aria-hidden="true">{display}</span>
+    </p>
   );
 }
 
