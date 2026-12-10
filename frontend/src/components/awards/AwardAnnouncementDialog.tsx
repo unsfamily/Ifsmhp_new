@@ -120,10 +120,10 @@ export default function AwardAnnouncementDialog() {
           </figure>
           <div className="min-w-0">
             <p className="text-base leading-relaxed text-forum-700">
-              A heartfelt thank you for your incredible support, encouragement, and contribution.
+              A heartfelt thank you for your incredible support, encouragement, and valuable contribution towards IFSMHP registration. Your trust, commitment, and enthusiasm mean a great deal to us.
             </p>
             <p className="mt-3 text-base leading-relaxed text-forum-700">
-              You are invited to the Second International IFSMHP Awards. Twenty-five disciplines will be honoured at three levels — Senior, Mid-career, and Young — seventy-five recipients in all.
+              We sincerely appreciate your willingness to be part of this initiative and for extending your support in helping us move forward with our shared vision. Your contribution is truly valued and will play an important role in strengthening our mission and building a stronger community.
             </p>
             <img
               src={signature}
