@@ -97,8 +97,26 @@ export function doiUrl(doi: string) {
   return `https://doi.org/${doi.replace(/^https?:\/\/doi\.org\//i, '')}`;
 }
 
+export interface PublicMemberComposition {
+  total: number;
+  groups: Array<{ type: string; count: number }>;
+  refreshedAt: string;
+  refreshIntervalSeconds: number;
+}
+
+export interface PublicPlatformStats {
+  platform: {
+    totalMembers: number;
+    countriesRepresented: number;
+    publicationsPublished: number;
+    publicLifetimeViews: number;
+  };
+  composition: PublicMemberComposition;
+}
+
 export const publicApi = {
-  stats: async () => (await apiClient.get<Envelope<unknown>>('/public/stats')).data.data,
+  stats: async (signal?: AbortSignal) =>
+    (await apiClient.get<Envelope<PublicPlatformStats>>('/public/stats', { signal })).data.data,
   publications: async (params?: Record<string, unknown>) =>
     (await apiClient.get<Envelope<Paginated<PublicPublication>>>('/public/publications', { params })).data.data,
   /** The detail route nests its payload one level deeper than the listing. */

@@ -150,6 +150,7 @@ router.get(
   '/stats',
   asyncHandler(async (_req, res) => {
     const data = await service.publicStats();
+    res.setHeader('Cache-Control', 'no-cache');
     sendSuccess(res, data, 'Public platform statistics');
   })
 );

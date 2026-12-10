@@ -38,7 +38,7 @@ Registration requests retain `fullName` and accept optional `firstName` and `las
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/public/stats` | Published platform/member/content counters |
+| `GET` | `/public/stats` | Published platform counters, plus `composition`: the approved-directory total and a count for each professional type. Names and contact details are omitted. `Cache-Control` is `no-cache`. |
 | `GET` | `/public/publications` | Published publications with `q`, `category`, and `researchType` filters |
 | `GET` | `/public/publications/:slugOrId` | Published publication detail and view tracking |
 | `GET` | `/public/product-reviews` | Product reviews with pagination/filtering |
