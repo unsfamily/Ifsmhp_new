@@ -428,6 +428,12 @@ describe('award nomination', () => {
       reference: row.reference,
     });
 
+    const listed = await request(app).get(adminPath).query({ ceremony: 'second-international', page: 1, limit: 50 }).set('Authorization', `Bearer ${adminToken}`);
+    expect(listed.status).toBe(200);
+    expect(listed.body.data.items.find((item: { id: string }) => item.id === row.id)).toMatchObject({
+      nomineeEmailSentAt: sent.body.data.nomineeEmailSentAt,
+    });
+
     const duplicate = await request(app).post(`${adminPath}/${row.id}/nominee-email`).set('Authorization', `Bearer ${adminToken}`);
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.message).toBe('A nomination notice has already been sent to this nominee');

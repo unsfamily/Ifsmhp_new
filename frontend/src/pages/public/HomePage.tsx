@@ -41,16 +41,17 @@ const statTarget = (value: string) => Number(value.replace(/[^0-9]/g, ''));
 const formatStatValue = (number: number, source: string) =>
   `${countFormat.format(number)}${source.trim().endsWith('+') ? '+' : ''}`;
 
-function countOf(groups: PublicMemberComposition['groups'], type: string) {
-  return groups.find((group) => group.type === type)?.count ?? 0;
-}
+const HOME_STATS_REFRESH_MS = 60_000;
+const RESEARCH_SCHOLARS_STAT = 400;
+const MENTAL_HEALTH_PROFESSIONALS_STAT = 300;
+const MEMBERSHIP_TARGET_2027 = 2000;
 
 function homeStatCards(composition: PublicMemberComposition) {
   return [
     { value: countFormat.format(composition.total), label: 'Global Members', icon: Users },
-    { value: countFormat.format(countOf(composition.groups, 'Research Scholar / Scientist')), label: 'Research Scholars & Scientists', icon: GraduationCap },
-    { value: countFormat.format(countOf(composition.groups, 'Mental Health Professional')), label: 'Mental Health Professionals', icon: HeartHandshake },
-    { value: '1,000', label: 'Target Members by 2027', icon: Target },
+    { value: countFormat.format(RESEARCH_SCHOLARS_STAT), label: 'Research Scholars & Scientists', icon: GraduationCap },
+    { value: countFormat.format(MENTAL_HEALTH_PROFESSIONALS_STAT), label: 'Mental Health Professionals', icon: HeartHandshake },
+    { value: countFormat.format(MEMBERSHIP_TARGET_2027), label: 'Target Members by 2027', icon: Target },
   ];
 }
 
@@ -675,21 +676,42 @@ function HomeStatistics() {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    setState({ kind: 'loading' });
-    publicApi.stats(controller.signal)
-      .then((stats) => {
-        if (controller.signal.aborted) return;
-        if (!stats.composition || !Array.isArray(stats.composition.groups) || typeof stats.composition.total !== 'number') {
-          setState({ kind: 'error' });
-          return;
-        }
-        setState({ kind: 'ready', cards: homeStatCards(stats.composition) });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ kind: 'error' });
-      });
-    return () => controller.abort();
+    let cancelled = false;
+    let active = new AbortController();
+
+    const load = (background: boolean) => {
+      active.abort();
+      active = new AbortController();
+      const signal = active.signal;
+      if (!background) setState({ kind: 'loading' });
+      publicApi.stats(signal)
+        .then((stats) => {
+          if (cancelled || signal.aborted) return;
+          if (!stats.composition || !Array.isArray(stats.composition.groups) || typeof stats.composition.total !== 'number') {
+            if (!background) setState({ kind: 'error' });
+            return;
+          }
+          setState({ kind: 'ready', cards: homeStatCards(stats.composition) });
+        })
+        .catch(() => {
+          if (!cancelled && !signal.aborted && !background) setState({ kind: 'error' });
+        });
+    };
+
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return;
+      load(true);
+    };
+
+    load(false);
+    const timer = window.setInterval(refresh, HOME_STATS_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      cancelled = true;
+      active.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [attempt]);
 
   return (
