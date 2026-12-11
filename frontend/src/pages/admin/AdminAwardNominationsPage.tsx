@@ -26,6 +26,11 @@ function formatWhen(value: string) {
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
+/** The nominee notice is what the View dialog sends. Older rows may only have the nominator acknowledgement. */
+function acknowledgementWhen(row: AwardNominationRow) {
+  return row.nomineeEmailSentAt || row.acknowledgementSentAt;
+}
+
 function DetailBlock({ title, rows }: { title: string; rows: Array<{ label: string; value: string }> }) {
   return (
     <section className="space-y-2">
@@ -56,7 +61,7 @@ export default function AdminAwardNominationsPage() {
   const [exportError, setExportError] = useState('');
   const [emailing, setEmailing] = useState(false);
   const [emailNotice, setEmailNotice] = useState('');
-  const { data, loading, error } = useApiData(
+  const { data, loading, error, setData } = useApiData(
     () => adminApi.awardNominations({ ceremony: 'second-international', page, limit }),
     [reload, page, limit],
   );
@@ -118,6 +123,14 @@ export default function AdminAwardNominationsPage() {
         nomineeEmailError: result.nomineeEmailError,
         nomineeEmailAttempts: result.nomineeEmailAttempts,
       } : open));
+      if (result.emailSent && result.nomineeEmailSentAt) {
+        setData((loaded) => loaded && {
+          ...loaded,
+          items: loaded.items.map((row) => row.id === current.id ? { ...row, nomineeEmailSentAt: result.nomineeEmailSentAt } : row),
+        });
+      } else {
+        setEmailNotice(result.emailError || 'The nomination notice could not be sent.');
+      }
     } catch (caught) {
       setEmailNotice(normalizeError(caught).message);
       try {
@@ -185,13 +198,15 @@ export default function AdminAwardNominationsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row: AwardNominationRow) => (
+                  {rows.map((row: AwardNominationRow) => {
+                    const sentAt = acknowledgementWhen(row);
+                    return (
                     <tr key={row.id} className="border-t border-paper-border align-top">
                       <td className="px-3 py-3 font-medium text-forum-900">{row.reference}</td>
                       <td className="px-3 py-3">{row.nomineeName}<br /><span className="text-ink-muted">{row.nomineeEmail}</span></td>
                       <td className="px-3 py-3">{row.awardName}{row.division ? <><br /><span className="text-ink-muted">{divisionLabel[row.division] ?? row.division}</span></> : null}</td>
                       <td className="px-3 py-3">{row.nominatorName}<br /><span className="text-ink-muted">{row.nominatorEmail}</span></td>
-                      <td className="px-3 py-3">{row.acknowledgementSentAt ? formatWhen(row.acknowledgementSentAt) : 'Not sent'}</td>
+                      <td className="px-3 py-3">{sentAt ? formatWhen(sentAt) : 'Not sent'}</td>
                       <td className="px-3 py-3 whitespace-nowrap">{formatWhen(row.updatedAt)}</td>
                       <td className="px-3 py-3">
                         <div className="flex gap-2">
@@ -206,7 +221,8 @@ export default function AdminAwardNominationsPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

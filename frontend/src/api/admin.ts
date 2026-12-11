@@ -283,6 +283,8 @@ export interface AwardNominationRow {
   nominatorName: string;
   nominatorEmail: string;
   acknowledgementSentAt: string | null;
+  /** Set when the nomination notice in the View dialog is delivered. */
+  nomineeEmailSentAt: string | null;
   updatedAt: string;
 }
 
@@ -323,7 +325,6 @@ export interface AwardNominationDetail extends AwardNominationRow {
   checklistConsent: boolean;
   declaredAt: string;
   createdAt: string;
-  nomineeEmailSentAt: string | null;
   nomineeEmailError: string | null;
   nomineeEmailAttempts: number;
 }

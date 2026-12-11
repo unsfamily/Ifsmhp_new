@@ -185,6 +185,7 @@ const nominationListSelect = {
   nominatorName: true,
   nominatorEmail: true,
   acknowledgementSentAt: true,
+  nomineeEmailSentAt: true,
   updatedAt: true,
 } satisfies Prisma.AwardNominationSelect;
 
