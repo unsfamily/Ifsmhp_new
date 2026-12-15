@@ -49,7 +49,7 @@ Registration requests retain `fullName` and accept optional `firstName` and `las
 | `GET` | `/public/membership-policy` | Public fee, Razorpay availability, and UPI QR details. See [membership settings](membership-settings.md). |
 | `GET` | `/public/members` | Approved-member directory. The API keeps one in-memory snapshot and discards it when an administrator approves a member, so the next request includes that member. Both shapes include `refreshedAt` and `refreshIntervalSeconds` (1800, kept so an older page does not poll in a tight loop). With no `q`, or with `page` or `limit`, returns paginated `{ items, pagination }` (`memberId`, `name`, `designation`, plus professional type, institution, and country). `page` defaults to 1 and `limit` defaults to 100 (maximum 100). A `q` of at least 2 characters filters that snapshot by name or member ID. A bare `q` with no `page` or `limit` confirms a match as `{ query, listed, truncated, items }` (at most 20). Pending applications and private contact fields are omitted. `Cache-Control` is `no-cache`. |
 | `GET` | `/public/awards/:slug/nomination-availability` | Seat counts for the ceremony. See [award nominations](award-nominations.md). |
-| `POST` | `/public/awards/:slug/nominations` | Submit one nomination. A full award and recognition division is rejected. See [award nominations](award-nominations.md). |
+| `POST` | `/public/awards/:slug/nominations` | Submit one nomination. Returns `403` when public nominations are closed. A full award and recognition division is rejected. See [award nominations](award-nominations.md). |
 | `POST` | `/public/razorpay/webhook` | Razorpay `payment.captured` / `order.paid` webhook. Requires the raw body and a valid signature. |
 
 ## Member

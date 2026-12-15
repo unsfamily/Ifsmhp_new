@@ -6,6 +6,8 @@ import { SelectInput, TextArea, TextInput } from '../../components/common/Input'
 import { normalizeError } from '../../api/client';
 import { publicApi } from '../../api/public';
 import {
+  AWARD_NOMINATION_CLOSED,
+  AWARD_NOMINATION_CLOSED_MESSAGE,
   DISCIPLINARY_AWARD_OPTIONS,
   DIVISION_OPTIONS,
   NOMINATION_EMAIL_NOTICE,
@@ -57,9 +59,11 @@ export default function AwardNominationPage() {
     });
   };
 
+  const fieldsDisabled = AWARD_NOMINATION_CLOSED || submitting;
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submittingRef.current) return;
+    if (AWARD_NOMINATION_CLOSED || submittingRef.current) return;
     const parsed = awardNominationSchema.safeParse(form);
     const cvUpload = documents.cv.status === 'uploaded' ? documents.cv.uploaded : null;
     const photoUpload = documents.photo.status === 'uploaded' ? documents.photo.uploaded : null;
@@ -140,6 +144,11 @@ export default function AwardNominationPage() {
           </span>
         </div>
         <h1 id="nomination-heading" className="mt-6 font-display text-3xl font-semibold tracking-tight text-forum-900 sm:text-4xl">Official nomination form</h1>
+        {AWARD_NOMINATION_CLOSED && (
+          <p role="status" className="mt-3 text-base font-semibold text-danger-600">
+            {AWARD_NOMINATION_CLOSED_MESSAGE}
+          </p>
+        )}
         <p className="mt-4 text-sm leading-relaxed text-ink-muted">
           {CEREMONY_EVENT_DATE} · {CEREMONY_VENUE}. {CEREMONY_ADDRESS}. This nomination is separate from membership registration at{' '}
           <a href="/register" className="font-medium text-forum-700 underline">/register</a>.
@@ -156,9 +165,9 @@ export default function AwardNominationPage() {
             <form noValidate onSubmit={(event) => { void submit(event); }} className="space-y-8">
               {formError && <p role="alert" className="rounded-lg border border-danger-600/20 bg-danger-100 px-4 py-3 text-sm text-danger-600">{formError}</p>}
 
-              <fieldset className="space-y-4">
+              <fieldset className="space-y-4" disabled={fieldsDisabled}>
                 <legend className="font-display text-xl font-semibold text-forum-900">Award nominated for</legend>
-                <SelectInput id="nomination-awardCode" label="Commemorative award" required value={form.awardCode} error={errors.awardCode} disabled={submitting} onChange={(event) => {
+                <SelectInput id="nomination-awardCode" label="Commemorative award" required value={form.awardCode} error={errors.awardCode} disabled={fieldsDisabled} onChange={(event) => {
                   const awardCode = event.target.value;
                   setForm((current) => ({ ...current, awardCode }));
                   setErrors((current) => {
@@ -178,7 +187,7 @@ export default function AwardNominationPage() {
                   <div className="space-y-2">
                     {DIVISION_OPTIONS.map(([code, label]) => (
                       <label key={code} className="flex items-start gap-2.5 text-sm text-ink">
-                        <input type="radio" name="nominationDivision" className="mt-0.5 h-4 w-4 accent-forum-700" value={code} checked={form.division === code} disabled={submitting} onChange={() => {
+                        <input type="radio" name="nominationDivision" className="mt-0.5 h-4 w-4 accent-forum-700" value={code} checked={form.division === code} disabled={fieldsDisabled} onChange={() => {
                           setForm((current) => ({ ...current, division: code }));
                           setErrors((current) => {
                             if (!current.division) return current;
@@ -195,58 +204,58 @@ export default function AwardNominationPage() {
                 </fieldset>
               </fieldset>
 
-              <fieldset className="space-y-4">
+              <fieldset className="space-y-4" disabled={fieldsDisabled}>
                 <legend className="font-display text-xl font-semibold text-forum-900">Nominee details</legend>
-                <TextInput id="nomination-nomineeName" label="Full name with title" required value={form.nomineeName} error={errors.nomineeName} disabled={submitting} onChange={(event) => update('nomineeName', event.target.value)} />
-                <TextInput id="nomination-dateOfBirth" label="Date of birth" required value={form.dateOfBirth} error={errors.dateOfBirth} disabled={submitting} onChange={(event) => update('dateOfBirth', event.target.value)} />
-                <TextInput id="nomination-nationality" label="Nationality" required value={form.nationality} error={errors.nationality} disabled={submitting} onChange={(event) => update('nationality', event.target.value)} />
-                <TextInput id="nomination-qualification" label="Highest qualification" required value={form.qualification} error={errors.qualification} disabled={submitting} onChange={(event) => update('qualification', event.target.value)} />
-                <TextInput id="nomination-designation" label="Current designation" required value={form.designation} error={errors.designation} disabled={submitting} onChange={(event) => update('designation', event.target.value)} />
-                <TextInput id="nomination-institution" label="Institution / organisation" required value={form.institution} error={errors.institution} disabled={submitting} onChange={(event) => update('institution', event.target.value)} />
-                <TextInput id="nomination-specialisation" label="Primary discipline / specialisation" hint="Optional" value={form.specialisation} error={errors.specialisation} disabled={submitting} onChange={(event) => update('specialisation', event.target.value)} />
-                <TextInput id="nomination-yearsOfContribution" label="Years of professional contribution" required value={form.yearsOfContribution} error={errors.yearsOfContribution} disabled={submitting} onChange={(event) => update('yearsOfContribution', event.target.value)} />
-                <TextInput id="nomination-countryOfResidence" label="Country of residence" required value={form.countryOfResidence} error={errors.countryOfResidence} disabled={submitting} onChange={(event) => update('countryOfResidence', event.target.value)} />
-                <TextInput id="nomination-nomineeEmail" label="Nominee email address" type="email" required value={form.nomineeEmail} error={errors.nomineeEmail} disabled={submitting} onChange={(event) => update('nomineeEmail', event.target.value)} />
-                <TextInput id="nomination-nomineePhone" label="Nominee phone number, including country code" type="tel" required value={form.nomineePhone} error={errors.nomineePhone} disabled={submitting} onChange={(event) => update('nomineePhone', event.target.value)} />
-                <TextInput id="nomination-orcid" label="ORCID / professional profile" hint="Optional" value={form.orcid} error={errors.orcid} disabled={submitting} onChange={(event) => update('orcid', event.target.value)} />
+                <TextInput id="nomination-nomineeName" label="Full name with title" required value={form.nomineeName} error={errors.nomineeName} disabled={fieldsDisabled} onChange={(event) => update('nomineeName', event.target.value)} />
+                <TextInput id="nomination-dateOfBirth" label="Date of birth" required value={form.dateOfBirth} error={errors.dateOfBirth} disabled={fieldsDisabled} onChange={(event) => update('dateOfBirth', event.target.value)} />
+                <TextInput id="nomination-nationality" label="Nationality" required value={form.nationality} error={errors.nationality} disabled={fieldsDisabled} onChange={(event) => update('nationality', event.target.value)} />
+                <TextInput id="nomination-qualification" label="Highest qualification" required value={form.qualification} error={errors.qualification} disabled={fieldsDisabled} onChange={(event) => update('qualification', event.target.value)} />
+                <TextInput id="nomination-designation" label="Current designation" required value={form.designation} error={errors.designation} disabled={fieldsDisabled} onChange={(event) => update('designation', event.target.value)} />
+                <TextInput id="nomination-institution" label="Institution / organisation" required value={form.institution} error={errors.institution} disabled={fieldsDisabled} onChange={(event) => update('institution', event.target.value)} />
+                <TextInput id="nomination-specialisation" label="Primary discipline / specialisation" hint="Optional" value={form.specialisation} error={errors.specialisation} disabled={fieldsDisabled} onChange={(event) => update('specialisation', event.target.value)} />
+                <TextInput id="nomination-yearsOfContribution" label="Years of professional contribution" required value={form.yearsOfContribution} error={errors.yearsOfContribution} disabled={fieldsDisabled} onChange={(event) => update('yearsOfContribution', event.target.value)} />
+                <TextInput id="nomination-countryOfResidence" label="Country of residence" required value={form.countryOfResidence} error={errors.countryOfResidence} disabled={fieldsDisabled} onChange={(event) => update('countryOfResidence', event.target.value)} />
+                <TextInput id="nomination-nomineeEmail" label="Nominee email address" type="email" required value={form.nomineeEmail} error={errors.nomineeEmail} disabled={fieldsDisabled} onChange={(event) => update('nomineeEmail', event.target.value)} />
+                <TextInput id="nomination-nomineePhone" label="Nominee phone number, including country code" type="tel" required value={form.nomineePhone} error={errors.nomineePhone} disabled={fieldsDisabled} onChange={(event) => update('nomineePhone', event.target.value)} />
+                <TextInput id="nomination-orcid" label="ORCID / professional profile" hint="Optional" value={form.orcid} error={errors.orcid} disabled={fieldsDisabled} onChange={(event) => update('orcid', event.target.value)} />
               </fieldset>
 
-              <fieldset className="space-y-4">
+              <fieldset className="space-y-4" disabled={fieldsDisabled}>
                 <legend className="font-display text-xl font-semibold text-forum-900">Nomination details and achievement record</legend>
                 {longFields.map(([key, label]) => (
-                  <TextArea key={key} id={`nomination-${key}`} label={label} required rows={4} value={form[key]} error={errors[key]} disabled={submitting} onChange={(event) => update(key, event.target.value)} />
+                  <TextArea key={key} id={`nomination-${key}`} label={label} required rows={4} value={form[key]} error={errors[key]} disabled={fieldsDisabled} onChange={(event) => update(key, event.target.value)} />
                 ))}
-                <TextArea id="nomination-principalContributions" label="Principal discoveries, achievements, and contributions" hint="Optional" rows={4} value={form.principalContributions} error={errors.principalContributions} disabled={submitting} onChange={(event) => update('principalContributions', event.target.value)} />
-                <TextArea id="nomination-societalImpact" label="Documented societal or professional impact" hint="Optional" rows={4} value={form.societalImpact} error={errors.societalImpact} disabled={submitting} onChange={(event) => update('societalImpact', event.target.value)} />
+                <TextArea id="nomination-principalContributions" label="Principal discoveries, achievements, and contributions" hint="Optional" rows={4} value={form.principalContributions} error={errors.principalContributions} disabled={fieldsDisabled} onChange={(event) => update('principalContributions', event.target.value)} />
+                <TextArea id="nomination-societalImpact" label="Documented societal or professional impact" hint="Optional" rows={4} value={form.societalImpact} error={errors.societalImpact} disabled={fieldsDisabled} onChange={(event) => update('societalImpact', event.target.value)} />
               </fieldset>
 
-              <fieldset className="space-y-4">
+              <fieldset className="space-y-4" disabled={fieldsDisabled}>
                 <legend className="font-display text-xl font-semibold text-forum-900">Nominator</legend>
-                <SelectInput id="nomination-nominationType" label="Nomination type" required value={form.nominationType} error={errors.nominationType} disabled={submitting} onChange={(event) => update('nominationType', event.target.value)}>
+                <SelectInput id="nomination-nominationType" label="Nomination type" required value={form.nominationType} error={errors.nominationType} disabled={fieldsDisabled} onChange={(event) => update('nominationType', event.target.value)}>
                   <option value="">Select one</option>
                   <option value="SELF">Self</option>
                   <option value="INSTITUTIONAL">Institutional</option>
                   <option value="COLLEAGUE">Professional colleague</option>
                 </SelectInput>
-                <TextInput id="nomination-nominatorName" label="Nominator full name" required value={form.nominatorName} error={errors.nominatorName} disabled={submitting} onChange={(event) => update('nominatorName', event.target.value)} />
-                <TextInput id="nomination-nominatorDesignation" label="Nominator designation" required value={form.nominatorDesignation} error={errors.nominatorDesignation} disabled={submitting} onChange={(event) => update('nominatorDesignation', event.target.value)} />
-                <TextInput id="nomination-nominatorInstitution" label="Nominator institution / organisation" required value={form.nominatorInstitution} error={errors.nominatorInstitution} disabled={submitting} onChange={(event) => update('nominatorInstitution', event.target.value)} />
-                <TextInput id="nomination-nominatorEmail" label="Nominator email address" type="email" required value={form.nominatorEmail} error={errors.nominatorEmail} disabled={submitting} onChange={(event) => update('nominatorEmail', event.target.value)} />
-                <TextInput id="nomination-nominatorPhone" label="Nominator phone number, including country code" type="tel" required value={form.nominatorPhone} error={errors.nominatorPhone} disabled={submitting} onChange={(event) => update('nominatorPhone', event.target.value)} />
-                <TextInput id="nomination-relationship" label="Relationship to nominee" required value={form.relationship} error={errors.relationship} disabled={submitting} onChange={(event) => update('relationship', event.target.value)} />
+                <TextInput id="nomination-nominatorName" label="Nominator full name" required value={form.nominatorName} error={errors.nominatorName} disabled={fieldsDisabled} onChange={(event) => update('nominatorName', event.target.value)} />
+                <TextInput id="nomination-nominatorDesignation" label="Nominator designation" required value={form.nominatorDesignation} error={errors.nominatorDesignation} disabled={fieldsDisabled} onChange={(event) => update('nominatorDesignation', event.target.value)} />
+                <TextInput id="nomination-nominatorInstitution" label="Nominator institution / organisation" required value={form.nominatorInstitution} error={errors.nominatorInstitution} disabled={fieldsDisabled} onChange={(event) => update('nominatorInstitution', event.target.value)} />
+                <TextInput id="nomination-nominatorEmail" label="Nominator email address" type="email" required value={form.nominatorEmail} error={errors.nominatorEmail} disabled={fieldsDisabled} onChange={(event) => update('nominatorEmail', event.target.value)} />
+                <TextInput id="nomination-nominatorPhone" label="Nominator phone number, including country code" type="tel" required value={form.nominatorPhone} error={errors.nominatorPhone} disabled={fieldsDisabled} onChange={(event) => update('nominatorPhone', event.target.value)} />
+                <TextInput id="nomination-relationship" label="Relationship to nominee" required value={form.relationship} error={errors.relationship} disabled={fieldsDisabled} onChange={(event) => update('relationship', event.target.value)} />
               </fieldset>
 
-              <NominationDocuments documents={documents} setDocuments={setDocuments} errors={errors} disabled={submitting} />
+              <NominationDocuments documents={documents} setDocuments={setDocuments} errors={errors} disabled={fieldsDisabled} />
 
               <div>
                 <label className="flex items-start gap-2.5 text-sm text-ink-muted">
-                  <input id="nomination-declaration" type="checkbox" className="mt-0.5 h-4 w-4 accent-forum-700" checked={form.declaration} disabled={submitting} onChange={(event) => update('declaration', event.target.checked)} />
+                  <input id="nomination-declaration" type="checkbox" className="mt-0.5 h-4 w-4 accent-forum-700" checked={form.declaration} disabled={fieldsDisabled} onChange={(event) => update('declaration', event.target.checked)} />
                   <span>I declare that the information is accurate, the supporting records are authentic, and the nominee has consented to assessment. I understand that nomination does not guarantee selection.<span className="ml-1 text-danger-600">*</span></span>
                 </label>
                 {errors.declaration && <p role="alert" className="mt-1 text-xs text-danger-600">{errors.declaration}</p>}
               </div>
 
-              <Button type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? 'Submitting...' : 'Submit nomination'}</Button>
+              <Button type="submit" disabled={fieldsDisabled} aria-busy={submitting}>{submitting ? 'Submitting...' : 'Submit nomination'}</Button>
             </form>
           )}
         </div>

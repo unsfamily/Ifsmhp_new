@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { prisma } from '../config/database';
+import { awardSeatLimit, AWARD_NOMINATION_CLOSED } from '../domain/award-nomination';
 import { logger } from '../utils/logger';
 import { readXlsxEntries } from '../utils/excel-sheet';
 import { sha256, signAccessToken } from '../utils/security';
@@ -93,6 +94,17 @@ afterAll(async () => {
 });
 
 describe('award nomination', () => {
+  it('keeps Vitest nominations open via AWARD_NOMINATION_CLOSED=false', () => {
+    expect(AWARD_NOMINATION_CLOSED).toBe(false);
+  });
+
+  it('allocates one Economics seat per level to Amartya Sen and none to Manmohan Singh', () => {
+    for (const division of ['DISTINGUISHED_FELLOWS', 'EXCELLENCE', 'RISING_ACHIEVERS'] as const) {
+      expect(awardSeatLimit('AMARTYA_SEN', division)).toBe(1);
+      expect(awardSeatLimit('MANMOHAN_SINGH', division)).toBe(0);
+    }
+  });
+
   it('saves a nomination and reports an acknowledgement only when mail accepts it', async () => {
     const response = await request(app).post(path).send(await valid());
     expect(response.status, JSON.stringify(response.body)).toBe(200);
@@ -343,10 +355,14 @@ describe('award nomination', () => {
     expect(availability.headers['cache-control']).toBe('no-store');
     expect(JSON.stringify(availability.body)).not.toContain(prefix);
     const seats = availability.body.data.seats as Array<{ awardCode: string; division: string | null; used: number; limit: number; closed: boolean }>;
-    expect(seats).toHaveLength(81);
+    // 75 disciplinary seats (25×3) + 3 gold medals = 78 catalogue entries; Economics is 1 seat/level.
+    expect(seats).toHaveLength(78);
     expect(seats.every((seat) => seat.limit === 1)).toBe(true);
-    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(78);
-    expect(new Set(seats.filter((seat) => seat.division !== null).map((seat) => seat.awardCode)).size).toBe(26);
+    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(75);
+    expect(new Set(seats.filter((seat) => seat.division !== null).map((seat) => seat.awardCode)).size).toBe(25);
+    expect(seats.some((seat) => seat.awardCode === 'MANMOHAN_SINGH')).toBe(false);
+    expect(seats.filter((seat) => seat.awardCode === 'AMARTYA_SEN')).toHaveLength(3);
+    expect(seats.filter((seat) => seat.awardCode === 'AMARTYA_SEN').every((seat) => seat.limit === 1)).toBe(true);
     expect(seats.filter((seat) => seat.awardCode === 'CHARAKA')).toHaveLength(3);
     expect(seats.find((seat) => seat.awardCode === 'CHARAKA' && seat.division === 'DISTINGUISHED_FELLOWS')).toMatchObject({ closed: false, used: 0, limit: 1 });
     expect(seats.find((seat) => seat.awardCode === 'CHARAKA' && seat.division === 'EXCELLENCE')).toMatchObject({ closed: false, used: 0, limit: 1 });

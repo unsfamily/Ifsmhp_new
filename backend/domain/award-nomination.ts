@@ -5,6 +5,9 @@ import { CEREMONY_SLUGS } from './ceremony-registration';
 
 export const AWARD_DIVISIONS = ['DISTINGUISHED_FELLOWS', 'EXCELLENCE', 'RISING_ACHIEVERS'] as const;
 export const NOMINATION_TYPES = ['SELF', 'INSTITUTIONAL', 'COLLEAGUE'] as const;
+/** Public nominations are closed unless AWARD_NOMINATION_CLOSED=false (used by tests). */
+export const AWARD_NOMINATION_CLOSED = process.env.AWARD_NOMINATION_CLOSED !== 'false';
+export const AWARD_NOMINATION_CLOSED_MESSAGE = 'Award nomination closed';
 
 export const DISCIPLINARY_AWARDS = [
   ['SWAMINATHAN', 'Dr. M. S. Swaminathan Award'],
@@ -186,7 +189,7 @@ export function nominationTypeLabel(nominationType: string): string {
 /** Named awards in each row of the final allocation chart. The chart count is one seat per award at each recognition level. */
 const AWARD_ALLOCATION = [
   { codes: ['SWAMINATHAN', 'SALIM_ALI', 'NK_BOSE', 'PC_RAY', 'DN_WADIA', 'VISVESVARAYA', 'GADGIL', 'RAJ_REDDY', 'CNR_RAO', 'RAMANUJAN', 'BRAHMACHARI', 'KHORANA', 'CV_RAMAN', 'BIRBAL_SAHNI'], senior: 14, midCareer: 14, young: 14 },
-  { codes: ['AMARTYA_SEN', 'MANMOHAN_SINGH'], senior: 2, midCareer: 2, young: 2 },
+  { codes: ['AMARTYA_SEN', 'MANMOHAN_SINGH'], senior: 1, midCareer: 1, young: 1 },
   { codes: ['TAGORE', 'BHARATI'], senior: 2, midCareer: 2, young: 2 },
   { codes: ['DOSHI'], senior: 1, midCareer: 1, young: 1 },
   { codes: ['GIRINDRASHEKHAR'], senior: 1, midCareer: 1, young: 1 },
@@ -198,17 +201,24 @@ const AWARD_ALLOCATION = [
   { codes: ['CHARAKA'], senior: 1, midCareer: 1, young: 1 },
 ] as const;
 
+/** First `seatCount` awards in the group receive one seat; later awards receive none. */
+function levelSeatLimit(codes: readonly string[], awardCode: string, seatCount: number): number {
+  const index = (codes as readonly string[]).indexOf(awardCode);
+  if (index < 0 || seatCount <= 0) return 0;
+  return index < seatCount ? 1 : 0;
+}
+
 export function awardSeatLimit(awardCode: string, division: string | null): number {
   if ((medalCodes as readonly string[]).includes(awardCode)) return division === null ? 1 : 0;
   const group = AWARD_ALLOCATION.find((row) => (row.codes as readonly string[]).includes(awardCode));
   if (!group || division === null || !isAwardDivision(division)) return 0;
   switch (division) {
     case 'DISTINGUISHED_FELLOWS':
-      return Math.floor(group.senior / group.codes.length);
+      return levelSeatLimit(group.codes, awardCode, group.senior);
     case 'EXCELLENCE':
-      return Math.floor(group.midCareer / group.codes.length);
+      return levelSeatLimit(group.codes, awardCode, group.midCareer);
     case 'RISING_ACHIEVERS':
-      return Math.floor(group.young / group.codes.length);
+      return levelSeatLimit(group.codes, awardCode, group.young);
     default: {
       const unknown: never = division;
       return unknown;
@@ -219,7 +229,7 @@ export function awardSeatLimit(awardCode: string, division: string | null): numb
 export function awardSeatCatalogue(): Array<{ awardCode: string; division: string | null; limit: number }> {
   const disciplinary = AWARD_ALLOCATION.flatMap((group) => group.codes.flatMap((awardCode) => (
     AWARD_DIVISIONS.map((division) => ({ awardCode, division, limit: awardSeatLimit(awardCode, division) }))
-  )));
+  ))).filter((seat) => seat.limit > 0);
   const medals = medalCodes.map((awardCode) => ({ awardCode, division: null, limit: awardSeatLimit(awardCode, null) }));
   return [...disciplinary, ...medals];
 }
