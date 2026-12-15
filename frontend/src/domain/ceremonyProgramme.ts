@@ -212,26 +212,33 @@ export const ceremonyProgramme: CeremonyProgramme = {
         { name: 'Justice V. R. Krishna Iyer Award', discipline: 'Law & Constitutional Studies' },
       ],
     },
+    {
+      label: '5',
+      title: 'Traditional Medicine, Integrative & Holistic Health',
+      awards: [
+        { name: 'Charaka Award', discipline: 'Holistic Health' },
+      ],
+    },
   ],
   divisions: [
     {
       level: 'Senior',
       title: 'Distinguished Fellows Awards',
-      detail: '25',
+      detail: '26',
       description: 'Lifetime Contribution',
       eligibility: 'Ordinarily 20 or more years of relevant work, with sustained exceptional achievement, leadership, and lasting influence on a discipline or society.',
     },
     {
       level: 'Mid-career',
       title: 'Excellence Awards',
-      detail: '25',
+      detail: '26',
       description: 'Established Contribution',
       eligibility: 'Ordinarily 8–19 years of relevant work, with significant established accomplishments and independently verifiable outcomes beyond routine responsibilities.',
     },
     {
       level: 'Young',
       title: 'Rising Achievers Awards',
-      detail: '25',
+      detail: '26',
       description: 'Emerging Contribution',
       eligibility: 'Ordinarily age 35 or below on 26 December 2026, with notable early achievement and demonstrated promise. Career stage and evidence take precedence over age alone.',
     },
@@ -247,10 +254,11 @@ export const ceremonyProgramme: CeremonyProgramme = {
     { division: 'Journalism & Media', categories: 1, senior: 1, midCareer: 1, young: 1, total: 3 },
     { division: 'Education', categories: 1, senior: 1, midCareer: 1, young: 1, total: 3 },
     { division: 'Law & Constitutional Studies', categories: 1, senior: 1, midCareer: 1, young: 1, total: 3 },
+    { division: 'Holistic Health', categories: 1, senior: 1, midCareer: 1, young: 1, total: 3 },
   ],
   allocationNote: 'On the allocation chart, Senior is the Distinguished Fellows Award, Mid-career is the Excellence Award, and Young is the Rising Achievers Award.',
-  divisionNote: 'Each of the 25 commemorative awards is presented once under each recognition division: 25 lifetime, 25 established, and 25 emerging contributions.',
-  totalLabel: '25 disciplinary award categories × 3 recipient levels (Senior, Mid-career, Young) = 75 recipients',
+  divisionNote: 'Each of the 26 commemorative awards is presented once under each recognition division: 26 lifetime, 26 established, and 26 emerging contributions.',
+  totalLabel: '26 disciplinary award categories × 3 recipient levels (Senior, Mid-career, Young) = 78 recipients',
   eligibilityIntro: 'Nominations are open to individuals from India and other countries. Nominees must provide credible evidence of significant contribution. Formal degrees need not be mandatory for suitable practice-based fields such as literature, journalism, and social service.',
   eligibilityRules: [
     { title: 'Who may be nominated', detail: 'Scientists, researchers, academicians, healthcare professionals, engineers, economists, architects, psychologists, sociologists, authors, journalists, social reformers, legal professionals, educators, and independent innovators.' },
@@ -264,6 +272,7 @@ export const ceremonyProgramme: CeremonyProgramme = {
     { field: 'Human rights and social justice', detail: 'Documented advocacy, protection of rights, social reform, humanitarian initiatives, or measurable community benefit.' },
     { field: 'Journalism and media', detail: 'Credible public-interest reporting, investigative work, editorial contributions, documentaries, or ethical media innovation.' },
     { field: 'Education and law', detail: 'Teaching innovation, educational research, legal scholarship, constitutional studies, access to justice, or legal reform.' },
+    { field: 'Traditional medicine and holistic health', detail: 'Documented clinical practice, integrative care models, traditional medicine scholarship, wellness research, or measurable community health outcomes.' },
   ],
   nominationDocuments: [
     'A completed nomination form',

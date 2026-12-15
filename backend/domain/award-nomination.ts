@@ -32,6 +32,7 @@ export const DISCIPLINARY_AWARDS = [
   ['VIDYARTHI', 'Ganesh Shankar Vidyarthi Award'],
   ['RADHAKRISHNAN', 'Dr. Sarvepalli Radhakrishnan Award'],
   ['KRISHNA_IYER', 'Justice V. R. Krishna Iyer Award'],
+  ['CHARAKA', 'Charaka Award'],
 ] as const;
 
 export const COMMEMORATIVE_AWARD_LABELS = [
@@ -60,6 +61,7 @@ export const COMMEMORATIVE_AWARD_LABELS = [
   'Ganesh Shankar Vidyarthi Award — Journalism & Media',
   'Dr. Sarvepalli Radhakrishnan Award — Education',
   'Justice V. R. Krishna Iyer Award — Law & Constitutional Studies',
+  'Charaka Award — Holistic Health',
 ] as const;
 
 export const SPECIAL_MEDALS = [
@@ -193,6 +195,7 @@ const AWARD_ALLOCATION = [
   { codes: ['VIDYARTHI'], senior: 1, midCareer: 1, young: 1 },
   { codes: ['RADHAKRISHNAN'], senior: 1, midCareer: 1, young: 1 },
   { codes: ['KRISHNA_IYER'], senior: 1, midCareer: 1, young: 1 },
+  { codes: ['CHARAKA'], senior: 1, midCareer: 1, young: 1 },
 ] as const;
 
 export function awardSeatLimit(awardCode: string, division: string | null): number {

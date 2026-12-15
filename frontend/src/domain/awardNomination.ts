@@ -30,6 +30,7 @@ export const DISCIPLINARY_AWARD_OPTIONS = [
   ['VIDYARTHI', 'Ganesh Shankar Vidyarthi Award — Journalism & Media'],
   ['RADHAKRISHNAN', 'Dr. Sarvepalli Radhakrishnan Award — Education'],
   ['KRISHNA_IYER', 'Justice V. R. Krishna Iyer Award — Law & Constitutional Studies'],
+  ['CHARAKA', 'Charaka Award — Holistic Health'],
 ] as const;
 
 export const MEDAL_OPTIONS = [
