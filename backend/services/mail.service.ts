@@ -317,7 +317,7 @@ export async function sendMembershipCertificateEmail(
     `your photograph, name, and membership number. The admission certificate records`,
     `your registered name and professional type.`,
     ``,
-    `International Forum for Scientists and Mental Health Professionals.`,
+    `International Forum of Scientists and Mental Health Professionals.`,
   ].join('\n');
   const html = `
     <div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#17251A">
@@ -373,7 +373,7 @@ export function awardNomineeNoticeContent(input: AwardNomineeNotice): { subject:
   const award = nomineeAwardTitle(input.awardName, input.divisionLabel);
   const paragraphs = [
     `Dear ${input.nomineeName},`,
-    'Greetings from the International Forum for Scientists and Mental Health Professionals (IFSMHP)!',
+    'Greetings from the International Forum of Scientists and Mental Health Professionals (IFSMHP)!',
     `We are pleased to inform you that you have been nominated for the ${award} under the 2nd International IFSMHP Awards 2026.`,
     'This nomination recognizes your contributions, achievements, and emerging potential in your respective field. We sincerely appreciate your dedication and accomplishments. We are honoured to have you as one of the distinguished nominees for this prestigious international recognition.',
     'Further details regarding the awards ceremony and related formalities will be communicated to you shortly.',

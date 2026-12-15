@@ -281,7 +281,7 @@ export default function MaharashtraOrgTree() {
               <img src={logoImg} alt="" className="h-16 w-16 shrink-0 rounded-2xl bg-white/80 object-contain p-1 shadow-sm ring-1 ring-[#d4b36a]/60" />
               <div className="min-w-0">
                 <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#0c2348] sm:text-[13px]">
-                  International Forum for Scientists and Mental Health Professionals (IFSMHP)
+                  International Forum of Scientists and Mental Health Professionals (IFSMHP)
                 </p>
                 <p className="mt-1 text-[13px] font-medium text-[#1d4e89]">{MAHARASHTRA_CHAPTER_MOTTO}</p>
               </div>

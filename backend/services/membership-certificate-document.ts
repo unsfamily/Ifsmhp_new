@@ -168,7 +168,7 @@ export async function renderAdmissionCertificate(person: CertificatePerson): Pro
   drawFittedLeft(page, admissionMembershipLine(person.memberId), italic, ADMISSION_X, ADMISSION_MEMBERSHIP.y, ADMISSION_MAX_WIDTH, ADMISSION_MEMBERSHIP.size, ADMISSION_MEMBERSHIP.min, ADMISSION_INK);
   drawFittedLeft(page, admissionDateLine(person.approvedAt), italic, ADMISSION_X, ADMISSION_DATE.y, ADMISSION_MAX_WIDTH, ADMISSION_DATE.size, ADMISSION_DATE.min, ADMISSION_INK);
   pdf.setTitle(`Admission Certificate — ${person.memberId}`);
-  pdf.setAuthor('International Forum for Scientists and Mental Health Professionals');
+  pdf.setAuthor(CERTIFICATE_AUTHORITY);
   pdf.setSubject('Admission Certificate');
   return Buffer.from(await pdf.save());
 }
@@ -291,7 +291,7 @@ export async function renderMembershipCertificate(person: CertificatePerson, pho
   drawFitted(page, `: ${validThroughLabel(person.approvedAt)}`, sansBold, CARD_VALID.x, CARD_VALID.y, CARD_VALID.maxWidth, CARD_VALID.size, 5.5, NAVY);
 
   pdf.setTitle(`${CERTIFICATE_TITLE} — ${person.memberId}`);
-  pdf.setAuthor('International Forum for Scientists and Mental Health Professionals');
+  pdf.setAuthor(CERTIFICATE_AUTHORITY);
   pdf.setSubject(CERTIFICATE_TITLE);
   return Buffer.from(await pdf.save());
 }

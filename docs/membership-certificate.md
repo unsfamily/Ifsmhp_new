@@ -13,7 +13,7 @@ The holder is taken from the stored profile, never from the request body. An una
 - **Signature:** the letterhead prints the handwritten signature on the left and the round gold seal on its right, sharing one vertical center under "Yours Sincerely". Leave that block as printed. Do not cover it and do not draw a second signature or seal.
 - **Admission certificate (separate PDF):** the registered member name, then the professional type on the line under "has been admitted as a". A Student is printed as Student, a Professor as Professor, and the other registration types the same way. The job title and institution stay on the membership certificate. Membership number and the admission date replace the sample lines. The border, watermark, council wording, and Chief Research Officer signature stay on the template. The two open lines use Lato Black Italic from `backend/assets/certificates/Lato-BlackItalic.ttf` (SIL Open Font License, `Lato-OFL.txt`).
 
-Wording lives in `backend/domain/membership-certificate.ts`. Drawing lives in `backend/services/membership-certificate.service.ts` and `backend/services/membership-certificate-document.ts`.
+Wording lives in `backend/domain/membership-certificate.ts`. The canonical authority string is `CERTIFICATE_AUTHORITY`: International Forum of Scientists and Mental Health Professionals. Admission paragraphs and PDF author metadata use that constant. Approval and nominee mail copy must use the same "Forum of Scientists" wording. Drawing lives in `backend/services/membership-certificate.service.ts` and `backend/services/membership-certificate-document.ts`.
 
 ## Layout that later edits must keep
 
@@ -21,7 +21,7 @@ Coordinates are PDF points with the origin at the bottom left, measured on the c
 
 - The citation stays below the header rule (about y = 717) and above the dotted cut line (about y = 175).
 - Card values sit on the printed label baselines. Move those overlays only when a new letterhead moves the labels, and check a rendered sample before merging.
-- `tsc` does not copy assets. At runtime the API reads `backend/assets/certificates/ifsmhp-letterhead.pdf`, `backend/assets/certificates/ifsmhp-admission-certificate.pdf`, and `backend/assets/certificates/Lato-BlackItalic.ttf`. From compiled `dist/services` those paths are `../../assets/certificates/`. On the server they are under `/opt/ifsmhp/backend/assets/certificates/`. Confirm those hashes after a deploy. A missing letterhead, admission template, or font fails the certificate.
+- `tsc` does not copy assets. At runtime the API reads `backend/assets/certificates/ifsmhp-letterhead.pdf`, `backend/assets/certificates/ifsmhp-admission-certificate.pdf`, and `backend/assets/certificates/Lato-BlackItalic.ttf`. From compiled `dist/services` those paths are `../../assets/certificates/`. On the server they are under `/opt/ifsmhp/backend/assets/certificates/`. Confirm those hashes after a deploy. A missing letterhead, admission template, or font fails the certificate. `backend/assets/certificates/ifsmhp-logo.png` sits beside those files and is checked by tests; the PDF painter does not embed it onto the letterhead or admission pages (branding on those pages comes from the printed templates).
 
 ## Delivery
 

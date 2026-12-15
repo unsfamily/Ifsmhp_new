@@ -520,11 +520,6 @@ export default function HomePage() {
             );
           })}
         </div>
-        <div className="mt-10 flex justify-center">
-          <Button as="link" to="/research" size="lg">
-            View Published Research Papers
-          </Button>
-        </div>
       </Section>
 
       <Section bg="slateteal">
@@ -572,7 +567,7 @@ export default function HomePage() {
           <div className="relative grid gap-8 items-center lg:grid-cols-5">
             <div className="lg:col-span-3">
               <h2 className="font-display text-3xl font-semibold text-white sm:text-4xl">
-                Ready to contribute to global scientific excellence?
+                Are you a professional ready to contribute to global scientific excellence?
               </h2>
               <p className="mt-4 text-lg text-forum-100/80">
                 Join our growing community of researchers and mental health

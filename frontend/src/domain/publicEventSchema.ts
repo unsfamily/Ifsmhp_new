@@ -15,7 +15,7 @@ const ATTENDANCE = {
   'In-Person': 'https://schema.org/OfflineEventAttendanceMode',
 } as const;
 
-const ORGANIZER_NAME = 'International Forum for Scientists and Mental Health Professionals';
+const ORGANIZER_NAME = 'International Forum of Scientists and Mental Health Professionals';
 
 function siteOrigin(origin?: string) {
   if (origin) return origin.replace(/\/$/, '');

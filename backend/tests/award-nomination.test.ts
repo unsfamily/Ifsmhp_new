@@ -360,7 +360,7 @@ describe('award nomination', () => {
     });
     expect(notice.subject).toBe('Congratulations on your nomination for the Dr. Amartya Sen Award');
     expect(notice.text).toContain('Dear Kanishk Tiwari,');
-    expect(notice.text).toContain('Greetings from the International Forum for Scientists and Mental Health Professionals (IFSMHP)!');
+    expect(notice.text).toContain('Greetings from the International Forum of Scientists and Mental Health Professionals (IFSMHP)!');
     expect(notice.text).toContain('Dr. Amartya Sen Award – Young: Rising Achievers (Emerging Contribution)');
     expect(notice.text).toContain('under the 2nd International IFSMHP Awards 2026.');
     expect(notice.text).toContain('Congratulations on your nomination!');

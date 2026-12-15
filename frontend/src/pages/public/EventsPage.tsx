@@ -69,6 +69,8 @@ export default function EventsPage() {
   const calendar = usePolledApiData(() => publicApi.eventCalendar(month), [month], 30000);
   const upcomingEvents = upcoming.error ? [] : upcoming.data?.items ?? [];
   const pastEvents = past.error ? [] : past.data?.items ?? [];
+  const pastTotal = past.error ? 0 : past.data?.pagination.total ?? 0;
+  const showPastArchive = Boolean(past.error) || pastEvents.length > 0 || pastTotal > 0;
   const markers = new Map(calendar.data?.month === month && !calendar.error ? calendar.data.days.map(day => [day.date, day]) : []);
   const days = Array.from({ length: new Date(Date.UTC(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 0)).getUTCDate() }, (_, i) => i + 1);
   const filterDate = (date?: string) => { setSelectedDate(date); setUpcomingPage(1); setPastPage(1); };
@@ -293,74 +295,76 @@ export default function EventsPage() {
         </div>
       </Section>
 
-      <Section bg="forum">
-        <div className="text-center max-w-2xl mx-auto">
-          <span className="text-sm font-semibold uppercase tracking-wider text-slateteal-700">
-            Archive
-          </span>
-          <h2 className="mt-3 font-display text-3xl font-semibold text-forum-900 sm:text-4xl">
-            Past Symposia & Events
-          </h2>
-          <p className="mt-5 text-lg text-ink-muted">
-            Access recordings, proceedings, and key takeaways from our previous
-            gatherings.
-          </p>
-        </div>
+      {showPastArchive && (
+        <Section bg="forum">
+          <div className="text-center max-w-2xl mx-auto">
+            <span className="text-sm font-semibold uppercase tracking-wider text-slateteal-700">
+              Archive
+            </span>
+            <h2 className="mt-3 font-display text-3xl font-semibold text-forum-900 sm:text-4xl">
+              Past Symposia & Events
+            </h2>
+            <p className="mt-5 text-lg text-ink-muted">
+              Access recordings, proceedings, and key takeaways from our previous
+              gatherings.
+            </p>
+          </div>
 
-        {selectedDate && <div className="mt-4 text-center"><Button variant="ghost" size="sm" onClick={() => filterDate()}>{formatDate(selectedDate, settings).full} · Clear date filter</Button></div>}
-        <div className="mt-6"><EventListState loading={past.initialLoading} error={past.error} empty={!pastEvents.length} retry={past.refresh} label="past events" /></div>
-        <div className="mt-14 grid gap-6 lg:grid-cols-2">
-          {pastEvents.map((e) => {
-            const d = formatDate(e.date, settings);
-            return (
-              <article
-                key={e.id}
-                className="rounded-xl border border-paper-border bg-paper-raised shadow-sm overflow-hidden"
-              >
-                <div className="flex border-b border-paper-border">
-                  <div className="w-24 shrink-0 bg-forum-50 p-4 text-center">
-                    <span className="font-display text-2xl font-semibold block text-forum-900 leading-none">
-                      {d.day}
-                    </span>
-                    <span className="text-[11px] uppercase tracking-wider mt-1 block text-forum-700">
-                      {d.month}
-                    </span>
-                    <span className="text-[10px] text-forum-400">{d.year}</span>
-                  </div>
-                  <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] p-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={typeBadge[e.type] ?? 'default'}>{e.type}</Badge>
-                      <Badge variant="brass">{e.category}</Badge>
+          {selectedDate && <div className="mt-4 text-center"><Button variant="ghost" size="sm" onClick={() => filterDate()}>{formatDate(selectedDate, settings).full} · Clear date filter</Button></div>}
+          <div className="mt-6"><EventListState loading={past.initialLoading} error={past.error} empty={!pastEvents.length} retry={past.refresh} label="past events" /></div>
+          <div className="mt-14 grid gap-6 lg:grid-cols-2">
+            {pastEvents.map((e) => {
+              const d = formatDate(e.date, settings);
+              return (
+                <article
+                  key={e.id}
+                  className="rounded-xl border border-paper-border bg-paper-raised shadow-sm overflow-hidden"
+                >
+                  <div className="flex border-b border-paper-border">
+                    <div className="w-24 shrink-0 bg-forum-50 p-4 text-center">
+                      <span className="font-display text-2xl font-semibold block text-forum-900 leading-none">
+                        {d.day}
+                      </span>
+                      <span className="text-[11px] uppercase tracking-wider mt-1 block text-forum-700">
+                        {d.month}
+                      </span>
+                      <span className="text-[10px] text-forum-400">{d.year}</span>
                     </div>
-                    <h3 className="mt-2 font-semibold text-forum-900 leading-snug">
-                      <button onClick={() => setSelected({ id: e.id })} className="text-left hover:underline focus-visible:underline">{e.title}</button>
-                    </h3>
-                    <p className="mt-1 text-xs text-ink-subtle">{d.full} · {e.location}</p>
+                    <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] p-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={typeBadge[e.type] ?? 'default'}>{e.type}</Badge>
+                        <Badge variant="brass">{e.category}</Badge>
+                      </div>
+                      <h3 className="mt-2 font-semibold text-forum-900 leading-snug">
+                        <button onClick={() => setSelected({ id: e.id })} className="text-left hover:underline focus-visible:underline">{e.title}</button>
+                      </h3>
+                      <p className="mt-1 text-xs text-ink-subtle">{d.full} · {e.location}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="p-5">
-                  <p className="text-sm leading-relaxed text-ink-muted break-words [overflow-wrap:anywhere]">{e.description}</p>
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" disabled={!e.resources.some(r => r.url && resourceKinds.recordings.includes(r.kind))} title={e.resources.some(r => r.url && resourceKinds.recordings.includes(r.kind)) ? 'View recordings' : 'No public recordings available'} onClick={() => setSelected({ id: e.id, section: 'recordings' })}>
-                      <PlayCircle className="h-4 w-4" />
-                      Recordings
-                    </Button>
-                    <Button size="sm" variant="outline" disabled={!e.resources.some(r => r.url && resourceKinds.proceedings.includes(r.kind))} title={e.resources.some(r => r.url && resourceKinds.proceedings.includes(r.kind)) ? 'View proceedings' : 'No public proceedings available'} onClick={() => setSelected({ id: e.id, section: 'proceedings' })}>
-                      <FileText className="h-4 w-4" />
-                      Proceedings
-                    </Button>
-                    <Button size="sm" variant="outline" disabled title="Event feedback is not available">
-                      <MessageSquare className="h-4 w-4" />
-                      Feedback
-                    </Button>
+                  <div className="p-5">
+                    <p className="text-sm leading-relaxed text-ink-muted break-words [overflow-wrap:anywhere]">{e.description}</p>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" disabled={!e.resources.some(r => r.url && resourceKinds.recordings.includes(r.kind))} title={e.resources.some(r => r.url && resourceKinds.recordings.includes(r.kind)) ? 'View recordings' : 'No public recordings available'} onClick={() => setSelected({ id: e.id, section: 'recordings' })}>
+                        <PlayCircle className="h-4 w-4" />
+                        Recordings
+                      </Button>
+                      <Button size="sm" variant="outline" disabled={!e.resources.some(r => r.url && resourceKinds.proceedings.includes(r.kind))} title={e.resources.some(r => r.url && resourceKinds.proceedings.includes(r.kind)) ? 'View proceedings' : 'No public proceedings available'} onClick={() => setSelected({ id: e.id, section: 'proceedings' })}>
+                        <FileText className="h-4 w-4" />
+                        Proceedings
+                      </Button>
+                      <Button size="sm" variant="outline" disabled title="Event feedback is not available">
+                        <MessageSquare className="h-4 w-4" />
+                        Feedback
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-        {!past.error && past.data && <EventPagination pagination={past.data.pagination} label="past events" setPage={setPastPage} />}
-      </Section>
+                </article>
+              );
+            })}
+          </div>
+          {!past.error && past.data && <EventPagination pagination={past.data.pagination} label="past events" setPage={setPastPage} />}
+        </Section>
+      )}
 
       <Section bg="paper">
         <div className="rounded-2xl border border-paper-border bg-gradient-to-br from-forum-50 to-paper-raised p-8 sm:p-12 text-center shadow-sm">

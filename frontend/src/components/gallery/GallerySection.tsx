@@ -52,7 +52,7 @@ function CategoryPills({
             onClick={() => onSelect(pill.id)}
             aria-pressed={active}
             aria-label={pill.name}
-            className={`group inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200 border ${
+            className={`group inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium uppercase transition-all duration-200 border ${
               active
                 ? 'bg-forum-900 text-white border-forum-900 shadow-md'
                 : 'bg-white text-forum-800 border-paper-border hover:border-forum-200 hover:bg-forum-50'
@@ -132,11 +132,11 @@ function PhotoGrid({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-forum-950/85 via-forum-950/20 to-transparent opacity-85 group-hover:opacity-95 transition-opacity" />
             <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-              <h4 className="text-sm sm:text-[15px] font-semibold text-white leading-snug line-clamp-2 drop-shadow-sm">
+              <h4 className="text-sm sm:text-[15px] font-semibold uppercase text-white leading-snug line-clamp-2 drop-shadow-sm">
                 {photo.title}
               </h4>
               {photo.caption ? (
-                <p className="mt-1 text-[12px] text-white/80 line-clamp-2 max-w-prose">
+                <p className="mt-1 text-[12px] uppercase text-white/80 line-clamp-2 max-w-prose">
                   {photo.caption}
                 </p>
               ) : null}
@@ -165,14 +165,14 @@ function CategoryGroup({ category, sections, onOpen }: {
         <span className="inline-flex items-center gap-1.5 rounded-full bg-brass-50 text-brass-700 ring-1 ring-brass-500/20 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider">
           <Award className="h-3 w-3" /> {count} {count === 1 ? 'item' : 'items'}
         </span>
-        <h3 className="mt-2 font-display text-2xl sm:text-3xl font-semibold text-forum-900 break-words">{category.name}</h3>
-        {category.description && <p className="mt-2 text-sm leading-relaxed text-ink-muted max-w-3xl">{category.description}</p>}
+        <h3 className="mt-2 font-display text-2xl sm:text-3xl font-semibold uppercase text-forum-900 break-words">{category.name}</h3>
+        {category.description && <p className="mt-2 text-sm uppercase leading-relaxed text-ink-muted max-w-3xl">{category.description}</p>}
       </div>
       <div className="space-y-8">
         {sections.map(({ subcategory, photos }) => (
           <section key={subcategory?.id ?? 'none'} aria-label={subcategory?.name ?? 'Category photographs'} className={subcategory ? 'border-l-2 border-forum-100 pl-4 sm:pl-6' : ''}>
             {(subcategory || hasSubcategories) && <div className="mb-4 flex flex-wrap items-center gap-2">
-              <h4 className="font-display text-xl font-semibold text-forum-900 break-words">{subcategory?.name ?? 'Category photographs'}</h4>
+              <h4 className="font-display text-xl font-semibold uppercase text-forum-900 break-words">{subcategory?.name ?? 'Category photographs'}</h4>
               <span className="text-xs text-ink-muted">{photos.length} {photos.length === 1 ? 'item' : 'items'}</span>
             </div>}
             {subcategory && !photos.length ? (
@@ -236,7 +236,7 @@ function Lightbox({
               {index + 1} <span className="text-forum-400">of</span>{' '}
               {photos.length}
             </div>
-            <h3 className="font-display text-base sm:text-lg font-semibold text-forum-900 truncate">
+            <h3 className="font-display text-base sm:text-lg font-semibold uppercase text-forum-900 truncate">
               {photo.title}
             </h3>
           </div>
@@ -289,7 +289,7 @@ function Lightbox({
               <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-subtle mb-1">
                 Caption
               </p>
-              <p className="text-sm leading-relaxed text-ink">
+              <p className="text-sm uppercase leading-relaxed text-ink">
                 {photo.caption || 'No caption provided for this photograph.'}
               </p>
             </div>
@@ -322,7 +322,7 @@ function Lightbox({
                 <p className="text-[10px] uppercase tracking-wider font-semibold text-forum-700 mb-1 inline-flex items-center gap-1.5">
                   <Info className="h-3 w-3" /> Accessibility
                 </p>
-                <p className="text-xs leading-relaxed text-forum-800">
+                <p className="text-xs uppercase leading-relaxed text-forum-800">
                   {photo.altText}
                 </p>
               </div>
@@ -412,7 +412,7 @@ export default function GallerySection({
               {[{ id: 'all', name: 'All subcategories', photoCount: getCount(selectedCategory) },
                 ...(getCategoryPhotos(selectedCategory).some(p => !p.subcategoryId) ? [{ id: 'none', name: 'Category photographs', photoCount: getCategoryPhotos(selectedCategory).filter(p => !p.subcategoryId).length }] : []),
                 ...selectedChildren].map(sub => <button key={sub.id} type="button" aria-label={sub.name} aria-pressed={selectedSubcategory === sub.id} onClick={() => selectSubcategory(sub.id)}
-                  className={`rounded-full border px-4 py-2 text-sm font-medium ${selectedSubcategory === sub.id ? 'border-forum-900 bg-forum-900 text-white' : 'border-paper-border bg-white text-forum-800 hover:bg-forum-50'}`}>
+                  className={`rounded-full border px-4 py-2 text-sm font-medium uppercase ${selectedSubcategory === sub.id ? 'border-forum-900 bg-forum-900 text-white' : 'border-paper-border bg-white text-forum-800 hover:bg-forum-50'}`}>
                   {sub.name} <span className="ml-1 text-xs">({sub.photoCount})</span>
                 </button>)}
             </div>
