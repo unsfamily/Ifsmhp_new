@@ -1,4 +1,5 @@
 import GalleryMedia from './GalleryMedia';
+import { galleryCaptionDetails } from './galleryCaptionDetails';
 import { srcSetUrl } from '../media/srcSetUrl';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -114,6 +115,7 @@ function PhotoGrid({
             : aspect === 'square'
               ? 'aspect-square'
               : 'aspect-video';
+        const details = galleryCaptionDetails(photo.title, photo.caption ?? '');
         return (
           <button
             key={photo.id}
@@ -135,9 +137,9 @@ function PhotoGrid({
               <h4 className="text-sm sm:text-[15px] font-semibold uppercase text-white leading-snug line-clamp-2 drop-shadow-sm">
                 {photo.title}
               </h4>
-              {photo.caption ? (
+              {details ? (
                 <p className="mt-1 text-[12px] uppercase text-white/80 line-clamp-2 max-w-prose">
-                  {photo.caption}
+                  {details}
                 </p>
               ) : null}
             </div>
@@ -290,7 +292,7 @@ function Lightbox({
                 Caption
               </p>
               <p className="text-sm uppercase leading-relaxed text-ink">
-                {photo.caption || 'No caption provided for this photograph.'}
+                {galleryCaptionDetails(photo.title, photo.caption ?? '') || 'No caption provided for this photograph.'}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
