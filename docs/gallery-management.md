@@ -91,7 +91,7 @@ Multipart `POST /admin/gallery/photos` accepts `title` and `caption` as optional
 
 Both text fields are validated before database writes. Repeated/structured fields and values exceeding the character limits return 422 with field errors. The multipart byte limit is 40,000 bytes per field to accommodate valid Unicode descriptions; oversized text errors identify the field. Failed validation or rolled-back writes remove temporary files and do not stop subsequent queued uploads.
 
-The photograph editor populates **Name (title)** and **Description (caption)** from the saved values. Its existing nonblank-title rule remains. The admin list, public/member cards, and viewer use the same saved title/caption fields; public visibility still requires both the photo and parent category to be published. Descriptions are rendered as plain text.
+The photograph editor populates **Name (title)** and **Description (caption)** from the saved values. Its existing nonblank-title rule remains. The admin list shows the saved title and caption unchanged. Public and member grid cards and the lightbox still read those fields, but display logic strips a leading name that duplicates the title (including common punctuation or spelling variants) so the title carries the name and the caption shows only the remaining details. Public visibility still requires both the photo and parent category to be published. Descriptions are rendered as plain text.
 
 ## Deletion and cleanup
 
