@@ -211,7 +211,7 @@ export default function MemberListingLookup() {
                       <td className="whitespace-nowrap px-5 py-3.5">
                         <code className="text-[13px] font-semibold text-forum-800">{member.memberId}</code>
                       </td>
-                      <td className="px-5 py-3.5 font-medium text-forum-900">{member.name}</td>
+                      <td className="px-5 py-3.5 font-medium uppercase text-forum-900">{member.name}</td>
                       <td className="px-5 py-3.5 text-ink-muted">{member.designation || '—'}</td>
                     </tr>
                   ))}

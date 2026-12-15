@@ -43,8 +43,11 @@ The `recordingProvided` promise alone never enables a recording link.
 
 The original hero, sections, date strips, cards, sidebar order, and responsive
 breakpoints are retained. Upcoming and archive pagination use four and two cards
-respectively to match the original populated layout. Each view polls every 30 seconds
-while visible, preserving selected date, month, page, and open details.
+respectively to match the original populated layout. The Past Symposia & Events
+archive section is omitted when the past list has loaded successfully with zero
+items (and zero total). It still appears when past events exist, or when the past
+request failed so the visitor can retry. Each view polls every 30 seconds while
+visible, preserving selected date, month, page, and open details.
 
 Event titles open a native accessible dialog containing an uncropped cover and full
 details. Escape/Close restore focus. A failed detail refresh removes stale event

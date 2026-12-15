@@ -287,7 +287,7 @@ export const ceremonyProgramme: CeremonyProgramme = {
     {
       name: 'Dr. Hemachandran Ravikumar',
       role: 'Chief Advisor',
-      organisation: 'International Forum for Scientists and Mental Health Professionals (IFSMHP)',
+      organisation: 'International Forum of Scientists and Mental Health Professionals (IFSMHP)',
       affiliation: 'Founder & Director, N&H Research Park, Chennai · Ambassador, Royal Society of Biology (UK)',
       tagline: 'Scientist | Research Leader | Author | MRSB (UK) | RSci (UK)',
       photoKey: 'hemachandran-ravikumar',
@@ -325,7 +325,7 @@ export const ceremonyProgramme: CeremonyProgramme = {
     {
       name: 'Lt. Dr. Yaseen Ismail Shaikh',
       role: 'Organising Committee Secretary',
-      organisation: 'International Forum for Scientists and Mental Health Professionals (IFSMHP)',
+      organisation: 'International Forum of Scientists and Mental Health Professionals (IFSMHP)',
       affiliation: "MCE's Abeda Inamdar Senior College (Autonomous), Azam Campus, Pune",
       tagline: 'Scientist | Researcher | Academician | NCC Officer | Mentor',
       photoKey: 'yaseen-shaikh',

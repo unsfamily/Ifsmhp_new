@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, decodePDFRawStream } from 'pdf-lib';
 import sharp from 'sharp';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
+  CERTIFICATE_AUTHORITY,
   admissionDateLine,
   admissionFilename,
   admissionLabel,
@@ -53,19 +56,29 @@ describe('membership certificate wording', () => {
   it('folds characters the certificate font cannot draw and keeps the admission wording', () => {
     expect(certificateText('José  Álvarez')).toBe('Jose Alvarez');
     expect(holderName('   ')).toBe('Member');
+    expect(CERTIFICATE_AUTHORITY).toBe('International Forum of Scientists and Mental Health Professionals');
+    expect(CERTIFICATE_AUTHORITY).not.toContain('Forum for Scientists');
     const paragraphs = certificateParagraphs(sarah);
     const body = paragraphs.join('\n');
     expect(paragraphs[0]).toContain('duly elected and admitted as a Member');
+    expect(paragraphs[0]).toContain(CERTIFICATE_AUTHORITY);
     expect(body).toContain('learned societies throughout the world');
     expect(body).toContain('distinguished contribution to scientific inquiry and the practice of mental health');
     expect(body).toContain('seated at Chennai, India');
     expect(body).not.toContain('Tambaram');
+    expect(body).not.toContain('Forum for Scientists');
     expect(body).toContain('valid through January 2027');
     expect(body).toContain('Chief Research Officer');
     const facts = certificateFacts(sarah);
     expect(facts.join('\n')).toContain('IFSMHP-000001');
     expect(facts.join('\n')).toContain('United States');
     expect(facts[facts.length - 1]).toBe('Date of admission  15 January 2026');
+  });
+
+  it('ships the certificate letterhead logo asset used by the PDF renderer', () => {
+    const logo = path.resolve(__dirname, '../assets/certificates/ifsmhp-logo.png');
+    expect(fs.existsSync(logo)).toBe(true);
+    expect(fs.statSync(logo).size).toBeGreaterThan(1024);
   });
 });
 
@@ -82,6 +95,10 @@ describe('membership certificate pdf', () => {
     expect(withPortrait.subarray(0, 4).toString()).toBe('%PDF');
     expect(plain.length).toBeGreaterThan(100_000);
     expect(withPortrait.length).toBeGreaterThan(plain.length);
+    const membershipDoc = await PDFDocument.load(plain);
+    expect(membershipDoc.getAuthor()).toBe(CERTIFICATE_AUTHORITY);
+    const admissionDoc = await PDFDocument.load(await renderAdmissionCertificate(sarah));
+    expect(admissionDoc.getAuthor()).toBe(CERTIFICATE_AUTHORITY);
   });
 
   it('still produces a card when the member has no portrait', async () => {

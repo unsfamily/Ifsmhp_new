@@ -325,35 +325,9 @@ async function main(): Promise<void> {
     },
   });
 
-  const event = await prisma.event.create({
-    data: {
-      creatorId: admin.id,
-      title: 'Global Mental Health Research Roundtable',
-      slug: 'global-mental-health-research-roundtable',
-      shortDescription: 'Development-only public event for seeded workflows.',
-      longDescription: 'A seeded IFSMHP roundtable used to test public and admin event screens.',
-      date: new Date('2026-09-18T15:00:00Z'),
-      timeStart: '15:00',
-      timeEnd: '16:30',
-      timezone: 'UTC',
-      location: 'Online',
-      format: 'Virtual',
-      audience: 'Public',
-      capacity: 250,
-      organizer: 'IFSMHP Secretariat',
-      organizerEmail: 'events@ifsmhp.local',
-      status: 'PUBLISHED',
-      featured: true,
-      speakers: { create: [{ name: 'Prof. Rajiv Mehta', sort: 1 }, { name: 'Dr. Maya Fernández', sort: 2 }] },
-      tags: { create: [{ name: 'Roundtable' }, { name: 'Research' }] },
-      registrations: { create: [{ name: 'Seed Attendee', email: 'attendee@example.test' }] },
-      resources: { create: [{ title: 'Discussion brief', kind: 'link', url: 'https://example.test/brief' }] },
-    },
-  });
-
   const awardsStartsAt = new Date('2026-12-26T03:30:00.000Z'); // 09:00 Asia/Kolkata
   const awardsEndsAt = new Date('2026-12-26T12:30:00.000Z'); // 18:00 Asia/Kolkata
-  await prisma.event.create({
+  const event = await prisma.event.create({
     data: {
       creatorId: admin.id,
       title: '2nd International IFSMHP Awards 2026',
@@ -528,7 +502,7 @@ async function main(): Promise<void> {
   await prisma.announcement.create({
     data: {
       authorId: admin.id,
-      subject: 'September research roundtable',
+      subject: 'IFSMHP Awards 2026',
       body: `Development-only announcement for ${event.title}.`,
       audience: 'All Members',
       channel: 'Email + In-App',
@@ -537,7 +511,7 @@ async function main(): Promise<void> {
       sentAt: new Date('2026-09-01T12:00:00Z'),
       deliveries: {
         create: {
-          key: 'seed-roundtable-in-app',
+          key: 'seed-awards-in-app',
           recipientUserId: member.id,
           recipientEmail: member.email,
           channel: 'IN_APP',

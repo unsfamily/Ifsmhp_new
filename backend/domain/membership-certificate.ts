@@ -84,7 +84,7 @@ export function branchLabel(country: string | null): string {
 
 export const CERTIFICATE_TITLE = 'Certificate of Membership';
 
-export const CERTIFICATE_AUTHORITY = 'International Forum for Scientists and Mental Health Professionals';
+export const CERTIFICATE_AUTHORITY = 'International Forum of Scientists and Mental Health Professionals';
 
 /**
  * Citation in the form used by international learned societies.
@@ -93,7 +93,7 @@ export const CERTIFICATE_AUTHORITY = 'International Forum for Scientists and Men
 export function certificateParagraphs(person: CertificatePerson): string[] {
   const valid = validThroughLabel(person.approvedAt);
   return [
-    'has been duly elected and admitted as a Member of the International Forum for Scientists and Mental Health Professionals (IFSMHP).',
+    `has been duly elected and admitted as a Member of the ${CERTIFICATE_AUTHORITY} (IFSMHP).`,
     "In keeping with the practice of learned societies throughout the world, this membership is conferred in recognition of the holder's professional standing and distinguished contribution to scientific inquiry and the practice of mental health, together with an undertaking to observe standards of ethics, scientific integrity, collegiality, and evidence-informed care.",
     `IFSMHP is a global forum seated at Chennai, India, uniting research scholars, scientists, and mental health professionals in support of rigorous research and its benefit to humanity. Membership number ${person.memberId} remains valid through ${valid} while the holder continues in good standing.`,
     'Issued under the authority of the Chief Research Officer.',

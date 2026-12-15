@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
-import portrait from '../../assets/images/suresh-sathyanarayanan.png';
-import signature from '../../assets/images/cro-signature.png';
+import logoImg from '../../assets/images/logo.webp';
 import { CEREMONY_EVENT_DATE, CEREMONY_PAGE_TITLE, CEREMONY_VENUE } from '../../domain/ceremonyProgramme';
 import { CEREMONY_PAGE_PATH } from '../../domain/ceremonyRegistration';
 
@@ -113,24 +112,19 @@ export default function AwardAnnouncementDialog() {
         <div className="grid gap-6 p-5 sm:p-8 md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-8 md:p-10">
           <figure className="flex justify-center md:justify-start">
             <img
-              src={portrait}
-              alt="Suresh Sathyanarayanan, Chief Research Officer"
-              className="h-36 w-36 rounded-full object-cover sm:h-44 sm:w-44"
+              src={logoImg}
+              alt="IFSMHP"
+              className="h-36 w-36 rounded-full bg-white object-contain p-2 ring-1 ring-brass-500/40 sm:h-44 sm:w-44"
             />
           </figure>
           <div className="min-w-0">
             <p className="text-base leading-relaxed text-forum-700">
-              A heartfelt thank you for your incredible support, encouragement, and valuable contribution towards IFSMHP registration. Your trust, commitment, and enthusiasm mean a great deal to us.
+              A heartfelt thanks for your incredible support, encouragement, and valuable contribution towards IFSMHP registration. Your trust, commitment, and enthusiasm mean a great deal to us.
             </p>
             <p className="mt-3 text-base leading-relaxed text-forum-700">
               We sincerely appreciate your willingness to be part of this initiative and for extending your support in helping us move forward with our shared vision. Your contribution is truly valued and will play an important role in strengthening our mission and building a stronger community.
             </p>
-            <img
-              src={signature}
-              alt="Signature of Suresh Sathyanarayanan"
-              className="mt-4 h-16 w-40 object-contain object-left"
-            />
-            <p className="font-display text-lg font-semibold text-forum-900">Suresh Sathyanarayanan</p>
+            <p className="mt-4 font-display text-lg font-semibold text-forum-900">Suresh Sathyanarayanan</p>
             <p className="text-sm font-semibold text-forum-700">Chief Research Officer</p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button
