@@ -127,7 +127,7 @@ const HOME_BANNERS: HomeBannerSlide[] = [
     chips: [
       { label: 'Date', value: CEREMONY_EVENT_DATE },
       { label: 'Venue', value: 'Pune' },
-      { label: 'Recipients', value: '75 awards' },
+      { label: 'Recipients', value: '78 awards' },
     ],
     gradientOverlay: 'from-forum-950/46 via-brass-950/10 to-transparent',
     ctas: [
@@ -138,13 +138,13 @@ const HOME_BANNERS: HomeBannerSlide[] = [
   {
     id: 'home-banner-award-categories',
     eyebrow: { icon: Calendar, label: 'Nominations open' },
-    title: '25 commemorative categories across Senior, Mid-career, and Young divisions',
-    highlightWord: '25 commemorative categories',
+    title: '26 commemorative categories across Senior, Mid-career, and Young divisions',
+    highlightWord: '26 commemorative categories',
     lead: 'Nominate distinguished contributors across scientific, medical, economic, literary, and social-impact fields for independent review.',
     chips: [
-      { label: 'Categories', value: '25 disciplines' },
+      { label: 'Categories', value: '26 disciplines' },
       { label: 'Divisions', value: '3 levels' },
-      { label: 'Total', value: '75 recipients' },
+      { label: 'Total', value: '78 recipients' },
     ],
     gradientOverlay: 'from-forum-950/48 via-forum-900/10 to-transparent',
     ctas: [

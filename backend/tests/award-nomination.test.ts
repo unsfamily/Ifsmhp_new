@@ -343,12 +343,35 @@ describe('award nomination', () => {
     expect(availability.headers['cache-control']).toBe('no-store');
     expect(JSON.stringify(availability.body)).not.toContain(prefix);
     const seats = availability.body.data.seats as Array<{ awardCode: string; division: string | null; used: number; limit: number; closed: boolean }>;
-    expect(seats).toHaveLength(78);
+    expect(seats).toHaveLength(81);
     expect(seats.every((seat) => seat.limit === 1)).toBe(true);
-    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(75);
+    expect(seats.filter((seat) => seat.division !== null)).toHaveLength(78);
+    expect(new Set(seats.filter((seat) => seat.division !== null).map((seat) => seat.awardCode)).size).toBe(26);
+    expect(seats.filter((seat) => seat.awardCode === 'CHARAKA')).toHaveLength(3);
+    expect(seats.find((seat) => seat.awardCode === 'CHARAKA' && seat.division === 'DISTINGUISHED_FELLOWS')).toMatchObject({ closed: false, used: 0, limit: 1 });
+    expect(seats.find((seat) => seat.awardCode === 'CHARAKA' && seat.division === 'EXCELLENCE')).toMatchObject({ closed: false, used: 0, limit: 1 });
+    expect(seats.find((seat) => seat.awardCode === 'CHARAKA' && seat.division === 'RISING_ACHIEVERS')).toMatchObject({ closed: false, used: 0, limit: 1 });
     expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'DISTINGUISHED_FELLOWS')).toMatchObject({ closed: true, used: 2, limit: 1 });
     expect(seats.find((seat) => seat.awardCode === 'RAMANUJAN' && seat.division === 'EXCELLENCE')).toMatchObject({ closed: false, used: 0 });
     expect((await request(app).get('/api/v1/public/awards/other-ceremony/nomination-availability')).status).toBe(404);
+  });
+
+  it('accepts a Charaka Award nomination under Traditional Medicine category seats', async () => {
+    const response = await request(app).post(path).send(await valid({
+      nomineeEmail: `${prefix}-charaka@example.test`,
+      awardCode: 'CHARAKA',
+      division: 'EXCELLENCE',
+    }));
+    expect(response.status, JSON.stringify(response.body)).toBe(200);
+    expect(response.body).toEqual({ success: true, data: { received: true, acknowledgementSent: true }, message: 'Your nomination has been received.' });
+    const row = await prisma.awardNomination.findFirstOrThrow({
+      where: { nomineeEmailNormalized: `${prefix}-charaka@example.test`, awardCode: 'CHARAKA' },
+    });
+    expect(row).toMatchObject({
+      awardName: 'Charaka Award',
+      division: 'EXCELLENCE',
+      ceremonySlug: 'second-international',
+    });
   });
 
   it('writes the nominee congratulation with the award and division', () => {
