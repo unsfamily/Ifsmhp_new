@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type AwardNomination } from '@prisma/client';
 import { prisma } from '../config/database';
 import {
+  AWARD_NOMINATION_CLOSED,
+  AWARD_NOMINATION_CLOSED_MESSAGE,
   awardDivisionLabel,
   awardLabel,
   awardSeatCatalogue,
@@ -145,6 +147,7 @@ async function saveNomination(slug: CeremonySlug, emailNormalized: string, input
 
 export async function submitAwardNomination(slug: string, input: AwardNominationInput) {
   if (!isCeremonySlug(slug)) throw ApiError.notFound('Ceremony not found');
+  if (AWARD_NOMINATION_CLOSED) throw ApiError.forbidden(AWARD_NOMINATION_CLOSED_MESSAGE);
   const emailNormalized = input.nomineeEmail.trim().toLowerCase();
   let result: Awaited<ReturnType<typeof saveNomination>>;
   try {

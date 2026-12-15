@@ -3,6 +3,9 @@ import { phoneHasCountryCode } from './ceremonyRegistration';
 
 export const NOMINATION_SUCCESS = 'Your nomination has been received.';
 export const NOMINATION_EMAIL_NOTICE = 'An acknowledgement email has been sent to the nominator.';
+/** When true, the public nomination form is read-only and submissions are blocked. */
+export const AWARD_NOMINATION_CLOSED = true;
+export const AWARD_NOMINATION_CLOSED_MESSAGE = 'Award nomination closed';
 
 export const DISCIPLINARY_AWARD_OPTIONS = [
   ['SWAMINATHAN', 'Dr. M. S. Swaminathan Award — Agricultural & Forestry Sciences'],
