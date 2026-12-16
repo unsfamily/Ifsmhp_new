@@ -1,0 +1,66 @@
+name: Ops award nominee batch
+
+# One-off production batch for Award Nominees 5. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report only (1) or apply (0)
+        required: true
+        default: '0'
+        type: choice
+        options:
+          - '0'
+          - '1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ifsmhp-production-ops
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    name: Award nominee batch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Run the batch on the API host
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          OPS_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EC2_SSH_KEY:-}" ]; then
+            echo "Set the EC2_SSH_KEY secret before running this job." >&2
+            exit 1
+          fi
+          install -m 700 -d "$HOME/.ssh"
+          key_file="$(mktemp)"
+          trap 'rm -f "$key_file"' EXIT
+          umask 077
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$key_file"
+          chmod 600 "$key_file"
+          ssh-keyscan -H 100.52.212.133 >> "$HOME/.ssh/known_hosts"
+          remote_dir="/tmp/ifsmhp-ops-award-nominees-5-$$"
+          ssh -i "$key_file" -o IdentitiesOnly=yes ubuntu@100.52.212.133 "mkdir -p '$remote_dir'"
+          scp -i "$key_file" -o IdentitiesOnly=yes \
+            backend/scripts/ops-award-nominee-batch.ts \
+            backend/scripts/ops-data/award-nominees-5.json \
+            ubuntu@100.52.212.133:"$remote_dir/"
+          ssh -i "$key_file" -o IdentitiesOnly=yes ubuntu@100.52.212.133 bash -s <<EOF
+          set -euo pipefail
+          cp '$remote_dir/ops-award-nominee-batch.ts' /opt/ifsmhp/backend/scripts/ops-award-nominee-batch.ts
+          mkdir -p /opt/ifsmhp/backend/scripts/ops-data
+          cp '$remote_dir/award-nominees-5.json' /opt/ifsmhp/backend/scripts/ops-data/award-nominees-5.json
+          cd /opt/ifsmhp/backend
+          OPS_DRY_RUN='$OPS_DRY_RUN' OPS_BATCH_FILE=/opt/ifsmhp/backend/scripts/ops-data/award-nominees-5.json npx tsx scripts/ops-award-nominee-batch.ts
+          rm -f /opt/ifsmhp/backend/scripts/ops-award-nominee-batch.ts
+          rm -rf /opt/ifsmhp/backend/scripts/ops-data
+          rm -rf '$remote_dir'
+          EOF
