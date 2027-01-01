@@ -5,7 +5,6 @@ import { ArrowUp } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 import NotificationTicker from '../components/layout/NotificationTicker';
-import AwardAnnouncementDialog from '../components/awards/AwardAnnouncementDialog';
 
 export default function PublicLayout() {
   const settings = usePublicSettings();
@@ -51,7 +50,6 @@ export default function PublicLayout() {
           <ArrowUp className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
-      <AwardAnnouncementDialog />
     </div>
   );
 }

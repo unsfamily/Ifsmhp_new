@@ -21,3 +21,13 @@ More than one nomination may be stored for the same award and division. There is
 The administrator export (`GET /admin/award-nominations/export`, Excel or CSV) does not remove nominations. The Excel file can be imported from All Members (`POST /admin/members/import-award-nominees`). Each new nominee email becomes a pending membership application with professional type `Award Nominee`. That category is not charged a registration fee and is not offered on the public registration form. The nomination list stays as it was. Approving that application sends the same membership acknowledgement as any other approval: the welcome message, the Member ID, and the two certificate PDFs. A failed send can be retried from the member review, and a later certificate email uses the same action as for other approved members.
 
 From the nomination View dialog, an administrator can email the nominee a congratulatory letter (`POST /admin/award-nominations/:id/nominee-email`). The letter greets the nominee by the recorded name, names the award and recognition division, and is signed by Prof. Suresh Sathyanarayanan, Chief Research Officer. A medal nomination names the medal only. The letter does not include the reference, the nomination statement, a Member ID, or certificates. A failed send stays on the nomination and can be retried from the same dialog. Once the letter is delivered, another send is refused, and the nominations list shows that delivery time in the Acknowledgement column. A row with no nominee notice still shows the nominator acknowledgement recorded at submission, or “Not sent” when neither email has gone out. The nominator acknowledgement itself is unchanged.
+
+## Public awards announcement
+
+Public pages, including the home page, open without the Second International Awards announcement dialog. `PublicLayout` does not mount `AwardAnnouncementDialog`. Visitors still reach the ceremony from the Awards item in the public navbar, which opens `/awards/second-international` and the related ceremony routes. Later edits to the public layout must keep that dialog unmounted unless the announcement is meant to return.
+
+From `frontend`:
+
+```bash
+node --test tests/public-layout-award-dialog.test.cjs
+```
