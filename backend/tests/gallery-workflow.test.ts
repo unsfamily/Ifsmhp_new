@@ -41,12 +41,18 @@ async function uploadAssigned(categoryId: string, subcategoryId: string) {
   return as('post', `${base}/photos`).field('categoryId', categoryId).field('subcategoryId', subcategoryId).attach('file', png, { filename: 'assigned.png', contentType: 'image/png' });
 }
 async function clean() {
-  await prisma.galleryItem.deleteMany({ where: { album: { label: { startsWith: prefix } } } });
-  await prisma.gallerySubcategory.deleteMany({ where: { category: { label: { startsWith: prefix } } } });
-  await prisma.galleryAlbum.deleteMany({ where: { label: { startsWith: prefix } } });
+  const albums = { OR: [{ label: { startsWith: prefix } }, { key: { startsWith: prefix } }] };
+  await prisma.galleryItem.deleteMany({ where: { album: albums } });
+  await prisma.gallerySubcategory.deleteMany({ where: { category: albums } });
+  await prisma.galleryAlbum.deleteMany({ where: albums });
   const files = await prisma.fileObject.findMany({ where: { uploaderId: { in: actorIds } } });
   await prisma.fileObject.deleteMany({ where: { id: { in: files.map(f => f.id) } } });
   await Promise.all(files.map(f => fs.unlink(assertSafePath(f.storageKey)).catch(() => undefined)));
+}
+async function applyAwardsEvent2026Migration() {
+  const sql = await fs.readFile(new URL('../database/prisma/migrations/20270101120000_gallery_awards_event_2026_pune/migration.sql', import.meta.url), 'utf8');
+  const statements = sql.split(';').map(part => part.replace(/--[^\n]*/g, '').trim()).filter(Boolean);
+  for (const statement of statements) await prisma.$executeRawUnsafe(statement);
 }
 beforeAll(async () => {
   admin = await actor('ADMIN'); member = await actor('MEMBER');
@@ -294,6 +300,36 @@ describe('Gallery subcategory relationships', () => {
     const listed = await as('get', `${base}/subcategories`).query({ categoryId: cat.id, limit: 20 });
     expect(listed.status, JSON.stringify(listed.body)).toBe(200);
     expect(listed.body.data.items.map((item: { name: string }) => item.name)).toEqual(order);
+  });
+
+  it('applies the Awards Event 2026, Pune migration and keeps admin upload mapped to that subcategory', async () => {
+    const other = await category('Not Awards');
+    await subcategory(other.id, 'Event 2025');
+    const album = await prisma.galleryAlbum.create({
+      data: { key: `${prefix}-awards-2026`, label: 'Awards', description: 'Awards migration fixture', coverGradient: 'from-forum-700 to-slateteal-500', visibility: 'PUBLIC', displayOrder: 999 },
+    });
+    const previous = ['Event 2025', 'NASA', 'Convocation', 'Lab Visit', 'Coaching'] as const;
+    await prisma.gallerySubcategory.createMany({ data: previous.map((name, index) => ({ categoryId: album.id, name, displayOrder: index + 1 })) });
+    await applyAwardsEvent2026Migration();
+    const expected = ['Event 2026, Pune', 'Event 2025', 'NASA', 'Convocation', 'Lab Visit', 'Coaching'];
+    const publicListed = await request(app).get(`/api/v1/public/gallery/subcategories?categoryId=${album.id}&limit=20`);
+    expect(publicListed.status, JSON.stringify(publicListed.body)).toBe(200);
+    expect(publicListed.body.success).toBe(true);
+    expect(publicListed.body.data.items.map((item: { name: string }) => item.name)).toEqual(expected);
+    expect(publicListed.body.data.items.map((item: { displayOrder: number }) => item.displayOrder)).toEqual([1, 2, 3, 4, 5, 6]);
+    const adminListed = await as('get', `${base}/subcategories`).query({ categoryId: album.id, limit: 20 });
+    expect(adminListed.status, JSON.stringify(adminListed.body)).toBe(200);
+    expect(adminListed.body.data.items.map((item: { name: string }) => item.name)).toEqual(expected);
+    const pune = adminListed.body.data.items.find((item: { name: string }) => item.name === 'Event 2026, Pune');
+    expect(pune?.id).toBeTruthy();
+    const uploaded = await uploadAssigned(album.id, pune.id);
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(201);
+    expect(uploaded.body.data).toMatchObject({ categoryId: album.id, subcategoryId: pune.id, published: false });
+    expect(await prisma.galleryItem.findUnique({ where: { id: uploaded.body.data.id } })).toMatchObject({ albumId: album.id, subcategoryId: pune.id });
+    await applyAwardsEvent2026Migration();
+    expect(await prisma.gallerySubcategory.count({ where: { categoryId: album.id, name: 'Event 2026, Pune' } })).toBe(1);
+    expect((await prisma.gallerySubcategory.findMany({ where: { categoryId: album.id }, orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }] })).map(row => row.name)).toEqual(expected);
+    expect(await prisma.gallerySubcategory.findMany({ where: { categoryId: other.id } })).toEqual([expect.objectContaining({ name: 'Event 2025' })]);
   });
 
   it('requires admin access, validates names and parents, and preserves mappings when renamed', async () => {
